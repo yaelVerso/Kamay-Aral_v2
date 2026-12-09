@@ -276,7 +276,7 @@ export function downloadClassProgressReportPdf(data: ClassProgressReportData, fi
   drawModHeader()
   for (const mod of data.modules) {
     const avgText = mod.averageLatestPercent !== null ? `${mod.averageLatestPercent}%` : '—'
-    const signsShare = data.totalSignsViewed > 0 ? Math.round((mod.signsViewed / data.totalSignsViewed) * 100) : 0
+    const signsShare = mod.signsTotal > 0 ? Math.round((mod.signsViewed / mod.signsTotal) * 100) : 0
     const cells = [mod.moduleTitle, String(mod.submoduleCount), avgText, String(mod.masteredCount), String(mod.needsReviewCount), String(mod.needsAttentionCount), `${mod.signsViewed}/${mod.signsTotal} (${signsShare}%)`]
     const wrapped = cells.map((cell, i) => doc.splitTextToSize(cell, modCols[i].width - 12))
     const lines = Math.max(...wrapped.map((l) => l.length))
