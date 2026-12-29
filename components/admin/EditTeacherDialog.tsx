@@ -16,7 +16,7 @@ import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
 import { Pencil } from 'lucide-react'
 import { updateTeacherAction } from '@/app/actions/admin'
-import { isValidTeacherId, TEACHER_ID_HINT } from '@/lib/idNumberPolicy'
+import { isValidTeacherId, TEACHER_ID_HINT, TEACHER_ID_LENGTH } from '@/lib/idNumberPolicy'
 
 interface Props {
   teacherId: string
@@ -75,7 +75,7 @@ export default function EditTeacherDialog({ teacherId, firstName: initialFirst, 
             <Input
               id="edit-teacher-idNumber"
               value={idNumber}
-              onChange={(e) => setIdNumber(e.target.value.replace(/\D/g, ''))}
+              onChange={(e) => setIdNumber(e.target.value.replace(/\D/g, '').slice(0, TEACHER_ID_LENGTH))}
               inputMode="numeric"
               placeholder={TEACHER_ID_HINT}
               required

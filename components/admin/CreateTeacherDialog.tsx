@@ -16,7 +16,7 @@ import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
 import { Plus } from 'lucide-react'
 import { createTeacherAction } from '@/app/actions/admin'
-import { isValidTeacherId, TEACHER_ID_HINT } from '@/lib/idNumberPolicy'
+import { isValidTeacherId, TEACHER_ID_HINT, TEACHER_ID_LENGTH } from '@/lib/idNumberPolicy'
 
 export default function CreateTeacherDialog() {
   const router = useRouter()
@@ -69,7 +69,7 @@ export default function CreateTeacherDialog() {
             <Input
               id="idNumber"
               value={idNumber}
-              onChange={(e) => setIdNumber(e.target.value.replace(/\D/g, ''))}
+              onChange={(e) => setIdNumber(e.target.value.replace(/\D/g, '').slice(0, TEACHER_ID_LENGTH))}
               inputMode="numeric"
               placeholder={TEACHER_ID_HINT}
               required
