@@ -34,9 +34,9 @@ export type Database = {
         Relationships: []
       }
       quiz_settings: {
-        Row: { id: string; section_id: string; submodule_id: string; enabled: boolean; updated_at: string }
-        Insert: { id?: string; section_id: string; submodule_id: string; enabled?: boolean; updated_at?: string }
-        Update: { id?: string; section_id?: string; submodule_id?: string; enabled?: boolean; updated_at?: string }
+        Row: { id: string; section_id: string | null; teacher_id: string | null; submodule_id: string; enabled: boolean; updated_at: string }
+        Insert: { id?: string; section_id?: string | null; teacher_id?: string | null; submodule_id: string; enabled?: boolean; updated_at?: string }
+        Update: { id?: string; section_id?: string | null; teacher_id?: string | null; submodule_id?: string; enabled?: boolean; updated_at?: string }
         Relationships: []
       }
       quiz_attempts: {
@@ -58,9 +58,9 @@ export type Database = {
         Relationships: []
       }
       custom_modules: {
-        Row: { id: string; teacher_id: string; title: string; description: string | null; icon: string; color: string; order: number; created_at: string }
-        Insert: { id?: string; teacher_id: string; title: string; description?: string | null; icon?: string; color?: string; order?: number; created_at?: string }
-        Update: { id?: string; teacher_id?: string; title?: string; description?: string | null; icon?: string; color?: string; order?: number; created_at?: string }
+        Row: { id: string; teacher_id: string; title: string; description: string | null; icon: string; color: string; order: number; created_at: string; assigned_to_own_students: boolean }
+        Insert: { id?: string; teacher_id: string; title: string; description?: string | null; icon?: string; color?: string; order?: number; created_at?: string; assigned_to_own_students?: boolean }
+        Update: { id?: string; teacher_id?: string; title?: string; description?: string | null; icon?: string; color?: string; order?: number; created_at?: string; assigned_to_own_students?: boolean }
         Relationships: []
       }
       custom_submodules: {

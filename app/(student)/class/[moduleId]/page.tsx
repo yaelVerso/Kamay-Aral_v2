@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getCustomModuleTree } from '@/lib/queries/customContent'
+import { getTeacherIdForStudent } from '@/lib/queries/adminContent'
 import Link from 'next/link'
 import { ChevronLeft, Lock, CheckCircle2 } from 'lucide-react'
 
@@ -12,7 +13,7 @@ export default async function ClassModulePage({ params }: { params: Promise<{ mo
 
   const { data: { user } } = await supabase.auth.getUser()
 
-  const [{ data: attempts }, { data: student }] = await Promise.all([
+  const [{ data: attempts }, { data: student }, teacherId] = await Promise.all([
     supabase
       .from('quiz_attempts')
       .select('submodule_id, score, total')
@@ -20,15 +21,20 @@ export default async function ClassModulePage({ params }: { params: Promise<{ mo
       .eq('is_active', true)
       .not('submitted_at', 'is', null),
     supabase.from('students').select('section_id').eq('id', user!.id).single(),
+    getTeacherIdForStudent(supabase, user!.id),
   ])
 
-  const { data: quizSettings } = await supabase
-    .from('quiz_settings')
-    .select('submodule_id, enabled')
-    .eq('section_id', student?.section_id ?? '')
+  const quizSettingsOrParts = [
+    teacherId ? `teacher_id.eq.${teacherId}` : null,
+    student?.section_id ? `section_id.eq.${student.section_id}` : null,
+  ].filter((p): p is string => p !== null)
+
+  const { data: quizSettings } = quizSettingsOrParts.length > 0
+    ? await supabase.from('quiz_settings').select('submodule_id, enabled').or(quizSettingsOrParts.join(','))
+    : { data: [] }
 
   function isQuizEnabled(submoduleId: string) {
-    return quizSettings?.find((q) => q.submodule_id === submoduleId)?.enabled ?? false
+    return quizSettings?.some((q) => q.submodule_id === submoduleId && q.enabled) ?? false
   }
 
   function quizAttempt(submoduleId: string) {

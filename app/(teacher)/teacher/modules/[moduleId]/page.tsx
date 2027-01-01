@@ -18,7 +18,7 @@ export default async function TeacherModuleDetailPage({ params }: Props) {
 
   const { data: mod } = await supabase
     .from('custom_modules')
-    .select('id, title, description, icon, teacher_id')
+    .select('id, title, description, icon, teacher_id, assigned_to_own_students')
     .eq('id', moduleId)
     .single()
   if (!mod || mod.teacher_id !== user!.id) notFound()
@@ -58,6 +58,7 @@ export default async function TeacherModuleDetailPage({ params }: Props) {
         moduleId={mod.id}
         sections={sections ?? []}
         assignedSectionIds={(assignments ?? []).map((a) => a.section_id)}
+        assignedToOwnStudents={mod.assigned_to_own_students}
       />
 
       <div className="space-y-3">

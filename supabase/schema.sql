@@ -282,27 +282,38 @@ create policy "Admin: full access learn_progress" on public.learn_progress
 -- QUIZ SETTINGS
 -- Teachers enable/disable quiz per sub-module per section.
 -- ============================================================
+-- teacher_id is the flat, section-less replacement path: a row with
+-- teacher_id set applies to ALL of that teacher's students directly
+-- (no section needed). section_id stays for the old per-section path.
+-- Exactly one of the two is expected to be set per row — enforced by
+-- application code, not a CHECK constraint, to keep this additive.
 create table public.quiz_settings (
   id uuid primary key default gen_random_uuid(),
-  section_id uuid not null references public.sections(id) on delete cascade,
+  section_id uuid references public.sections(id) on delete cascade,
+  teacher_id uuid references public.teachers(id) on delete cascade,
   submodule_id text not null,
   enabled boolean not null default false,
   updated_at timestamptz not null default now(),
   unique (section_id, submodule_id)
 );
+create unique index quiz_settings_teacher_submodule_uniq
+  on public.quiz_settings (teacher_id, submodule_id)
+  where teacher_id is not null;
 alter table public.quiz_settings enable row level security;
 
 create policy "QuizSettings: teacher manages" on public.quiz_settings
   for all using (
-    section_id in (
+    teacher_id = auth.uid()
+    or section_id in (
       select id from public.sections where teacher_id = auth.uid()
     )
   );
 
--- Students can read quiz settings for their section
+-- Students can read quiz settings for their section, or their direct teacher
 create policy "QuizSettings: student reads" on public.quiz_settings
   for select using (
-    section_id in (
+    teacher_id = public.current_student_teacher_id()
+    or section_id in (
       select section_id from public.students where id = auth.uid()
     )
   );
@@ -463,7 +474,10 @@ create table public.custom_modules (
   icon text not null default '📚',
   color text not null default 'bg-[#BBE587] shadow-[0_4px_0_#82B740] hover:bg-[#A6E05F]',
   "order" integer not null default 0,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  -- flat, section-less replacement for custom_module_sections: when true,
+  -- this module is visible to ALL of this teacher's own students directly
+  assigned_to_own_students boolean not null default false
 );
 alter table public.custom_modules enable row level security;
 
@@ -506,7 +520,8 @@ create policy "CustomModules: teacher owns" on public.custom_modules
 
 create policy "CustomModules: student reads assigned" on public.custom_modules
   for select using (
-    id in (
+    (assigned_to_own_students and teacher_id = public.current_student_teacher_id())
+    or id in (
       select module_id from public.custom_module_sections
       where section_id = public.current_student_section_id()
     )
@@ -533,6 +548,10 @@ create policy "CustomSubmodules: teacher owns" on public.custom_submodules
 create policy "CustomSubmodules: student reads assigned" on public.custom_submodules
   for select using (
     module_id in (
+      select id from public.custom_modules
+      where assigned_to_own_students and teacher_id = public.current_student_teacher_id()
+    )
+    or module_id in (
       select module_id from public.custom_module_sections
       where section_id = public.current_student_section_id()
     )
@@ -570,6 +589,11 @@ create policy "CustomSigns: teacher owns" on public.custom_signs
 create policy "CustomSigns: student reads assigned" on public.custom_signs
   for select using (
     submodule_id in (
+      select cs.id from public.custom_submodules cs
+      join public.custom_modules cm on cs.module_id = cm.id
+      where cm.assigned_to_own_students and cm.teacher_id = public.current_student_teacher_id()
+    )
+    or submodule_id in (
       select cs.id from public.custom_submodules cs
       join public.custom_module_sections cms on cs.module_id = cms.module_id
       where cms.section_id = public.current_student_section_id()
@@ -610,6 +634,12 @@ create policy "CustomSignVideos: teacher owns" on public.custom_sign_videos
 create policy "CustomSignVideos: student reads assigned" on public.custom_sign_videos
   for select using (
     sign_id in (
+      select cs.id from public.custom_signs cs
+      join public.custom_submodules csm on cs.submodule_id = csm.id
+      join public.custom_modules cm on csm.module_id = cm.id
+      where cm.assigned_to_own_students and cm.teacher_id = public.current_student_teacher_id()
+    )
+    or sign_id in (
       select cs.id from public.custom_signs cs
       join public.custom_submodules csm on cs.submodule_id = csm.id
       join public.custom_module_sections cms on csm.module_id = cms.module_id
@@ -941,6 +971,7 @@ create index if not exists idx_quiz_attempts_student_id on public.quiz_attempts 
 create index if not exists idx_learn_progress_student_id on public.learn_progress (student_id);
 create index if not exists idx_quiz_answers_attempt_id on public.quiz_answers (attempt_id);
 create index if not exists idx_quiz_settings_section_id on public.quiz_settings (section_id);
+create index if not exists idx_quiz_settings_teacher_id on public.quiz_settings (teacher_id);
 create index if not exists idx_audit_logs_created_at on public.audit_logs (created_at desc);
 create index if not exists idx_custom_modules_teacher_id on public.custom_modules (teacher_id);
 create index if not exists idx_custom_submodules_module_id on public.custom_submodules (module_id);

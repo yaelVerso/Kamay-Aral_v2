@@ -27,9 +27,10 @@ export default async function AdminContentSubmoduleDetailPage({ params }: Props)
   if (!submodule) notFound()
 
   const signIds = signs?.map((s) => s.id) ?? []
-  const [{ data: sections }, { data: quizSettings }, { data: overrides }] = await Promise.all([
+  const [{ data: sections }, { data: quizSettings }, { data: teacherQuizSetting }, { data: overrides }] = await Promise.all([
     supabase.from('sections').select('id, name').eq('teacher_id', user!.id).order('name'),
-    supabase.from('quiz_settings').select('section_id').eq('submodule_id', submoduleId).eq('enabled', true),
+    supabase.from('quiz_settings').select('section_id').eq('submodule_id', submoduleId).eq('enabled', true).not('section_id', 'is', null),
+    supabase.from('quiz_settings').select('enabled').eq('submodule_id', submoduleId).eq('teacher_id', user!.id).maybeSingle(),
     signIds.length > 0
       ? supabase.from('admin_sign_teacher_overrides').select('admin_sign_id, video_url').eq('teacher_id', user!.id).in('admin_sign_id', signIds)
       : Promise.resolve({ data: [] as { admin_sign_id: string; video_url: string }[] }),
@@ -55,7 +56,8 @@ export default async function AdminContentSubmoduleDetailPage({ params }: Props)
         submoduleId={submoduleId}
         submoduleTitle={submodule.title}
         sections={sections ?? []}
-        enabledSectionIds={(quizSettings ?? []).map((q) => q.section_id)}
+        enabledSectionIds={(quizSettings ?? []).map((q) => q.section_id!)}
+        teacherEnabled={teacherQuizSetting?.enabled ?? false}
         itemCount={signCount}
       />
 

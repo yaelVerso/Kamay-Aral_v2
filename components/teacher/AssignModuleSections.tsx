@@ -16,12 +16,34 @@ interface Props {
   moduleId: string
   sections: Section[]
   assignedSectionIds: string[]
+  assignedToOwnStudents: boolean
 }
 
-export default function AssignModuleSections({ moduleId, sections, assignedSectionIds }: Props) {
+export default function AssignModuleSections({ moduleId, sections, assignedSectionIds, assignedToOwnStudents }: Props) {
   const [assigned, setAssigned] = useState(new Set(assignedSectionIds))
+  const [ownStudents, setOwnStudents] = useState(assignedToOwnStudents)
   const [pending, setPending] = useState<string | null>(null)
+  const [ownPending, setOwnPending] = useState(false)
   const router = useRouter()
+
+  async function toggleOwnStudents(checked: boolean) {
+    setOwnPending(true)
+    const supabase = createClient()
+    try {
+      const { error } = await supabase.from('custom_modules').update({ assigned_to_own_students: checked }).eq('id', moduleId)
+      if (error) throw new Error(error.message)
+      await recordAuditLog({
+        action: checked ? 'custom_module.assign_own_students' : 'custom_module.unassign_own_students',
+        description: `${checked ? 'assigned' : 'unassigned'} a custom module ${checked ? 'to' : 'from'} my own students`,
+      })
+      setOwnStudents(checked)
+      router.refresh()
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to update assignment')
+    } finally {
+      setOwnPending(false)
+    }
+  }
 
   async function toggle(section: Section, checked: boolean) {
     setPending(section.id)
@@ -60,22 +82,21 @@ export default function AssignModuleSections({ moduleId, sections, assignedSecti
     }
   }
 
-  if (sections.length === 0) {
-    return (
-      <div className="rounded-xl border bg-card p-4 shadow-sm">
-        <h2 className="font-semibold mb-1">Assign to Sections</h2>
-        <p className="text-sm text-muted-foreground">You don&apos;t have any sections yet — create one in Section Management first.</p>
-      </div>
-    )
-  }
-
   return (
     <div className="rounded-xl border bg-card p-4 shadow-sm space-y-3">
       <div>
         <h2 className="font-semibold">Assign to Sections</h2>
-        <p className="text-sm text-muted-foreground">Only students in the sections you turn on here will see this module.</p>
+        <p className="text-sm text-muted-foreground">Turn on who should see this module.</p>
       </div>
       <div className="space-y-2">
+        <div className="flex items-center justify-between rounded-lg border px-3 py-2">
+          <span className="text-sm font-medium">My students (directly assigned)</span>
+          <Switch
+            checked={ownStudents}
+            onCheckedChange={toggleOwnStudents}
+            disabled={ownPending}
+          />
+        </div>
         {sections.map((section) => (
           <div key={section.id} className="flex items-center justify-between rounded-lg border px-3 py-2">
             <span className="text-sm font-medium">{section.name}</span>

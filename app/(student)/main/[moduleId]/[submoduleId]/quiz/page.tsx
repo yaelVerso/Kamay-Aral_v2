@@ -29,16 +29,20 @@ export default async function MainQuizPage({ params }: Props) {
     .eq('id', user.id)
     .single()
 
-  if (!student || !student.section_id) redirect('/dashboard')
+  if (!student || (!student.section_id && !teacherId)) redirect('/dashboard')
 
-  const { data: setting } = await supabase
+  const settingOrParts = [
+    teacherId ? `teacher_id.eq.${teacherId}` : null,
+    student.section_id ? `section_id.eq.${student.section_id}` : null,
+  ].filter((p): p is string => p !== null)
+
+  const { data: settings } = await supabase
     .from('quiz_settings')
     .select('enabled')
-    .eq('section_id', student.section_id)
     .eq('submodule_id', submodule.id)
-    .single()
+    .or(settingOrParts.join(','))
 
-  if (!setting?.enabled) redirect(`/main/${moduleId}`)
+  if (!settings?.some((s) => s.enabled)) redirect(`/main/${moduleId}`)
 
   // Check existing active attempt (a reset deactivates the old one,
   // so this only ever sees the current try, not past history)

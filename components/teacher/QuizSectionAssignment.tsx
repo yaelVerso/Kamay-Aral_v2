@@ -1,4 +1,5 @@
 import QuizToggle from '@/components/teacher/QuizToggle'
+import QuizTeacherToggle from '@/components/teacher/QuizTeacherToggle'
 
 interface Section {
   id: string
@@ -10,6 +11,8 @@ interface Props {
   submoduleTitle: string
   sections: Section[]
   enabledSectionIds: string[]
+  /** Flat (section-less) quiz setting, enabled for all of this teacher's own direct students. */
+  teacherEnabled: boolean
   itemCount: number
 }
 
@@ -21,23 +24,14 @@ const MIN_QUIZ_ITEMS = 3
  * pattern. This is the only place quiz_settings is changed from — the
  * section page no longer shows a duplicate read-only summary of it.
  */
-export default function QuizSectionAssignment({ submoduleId, submoduleTitle, sections, enabledSectionIds, itemCount }: Props) {
+export default function QuizSectionAssignment({ submoduleId, submoduleTitle, sections, enabledSectionIds, teacherEnabled, itemCount }: Props) {
   const belowMinimum = itemCount < MIN_QUIZ_ITEMS
-
-  if (sections.length === 0) {
-    return (
-      <div className="rounded-xl border bg-card p-4 shadow-sm">
-        <h2 className="font-semibold mb-1">Quiz Settings</h2>
-        <p className="text-sm text-muted-foreground">You don&apos;t have any sections yet — create one in Section Management first.</p>
-      </div>
-    )
-  }
 
   return (
     <div className="rounded-xl border bg-card p-4 shadow-sm space-y-3">
       <div>
         <h2 className="font-semibold">Quiz Settings</h2>
-        <p className="text-sm text-muted-foreground">Enable the quiz for this sub-module, per section.</p>
+        <p className="text-sm text-muted-foreground">Enable the quiz for this sub-module.</p>
         {belowMinimum && (
           <p className="text-sm text-amber-600 mt-1">
             Requires at least {MIN_QUIZ_ITEMS} signs to enable (currently {itemCount}).
@@ -45,6 +39,15 @@ export default function QuizSectionAssignment({ submoduleId, submoduleTitle, sec
         )}
       </div>
       <div className="space-y-2">
+        <div className="flex items-center justify-between rounded-lg border px-3 py-2">
+          <span className="text-sm font-medium">My students (directly assigned)</span>
+          <QuizTeacherToggle
+            submoduleId={submoduleId}
+            submoduleTitle={submoduleTitle}
+            initialEnabled={teacherEnabled}
+            disabled={belowMinimum}
+          />
+        </div>
         {sections.map((section) => (
           <div key={section.id} className="flex items-center justify-between rounded-lg border px-3 py-2">
             <span className="text-sm font-medium">{section.name}</span>

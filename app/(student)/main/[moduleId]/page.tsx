@@ -26,13 +26,17 @@ export default async function MainModulePage({ params }: { params: Promise<{ mod
     supabase.from('students').select('section_id').eq('id', user!.id).single(),
   ])
 
-  const { data: quizSettings } = await supabase
-    .from('quiz_settings')
-    .select('submodule_id, enabled')
-    .eq('section_id', student?.section_id ?? '')
+  const quizSettingsOrParts = [
+    teacherId ? `teacher_id.eq.${teacherId}` : null,
+    student?.section_id ? `section_id.eq.${student.section_id}` : null,
+  ].filter((p): p is string => p !== null)
+
+  const { data: quizSettings } = quizSettingsOrParts.length > 0
+    ? await supabase.from('quiz_settings').select('submodule_id, enabled').or(quizSettingsOrParts.join(','))
+    : { data: [] }
 
   function isQuizEnabled(submoduleId: string) {
-    return quizSettings?.find((q) => q.submodule_id === submoduleId)?.enabled ?? false
+    return quizSettings?.some((q) => q.submodule_id === submoduleId && q.enabled) ?? false
   }
 
   function quizAttempt(submoduleId: string) {
