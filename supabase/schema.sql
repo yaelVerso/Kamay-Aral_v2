@@ -933,6 +933,7 @@ create index if not exists idx_custom_module_sections_section_id on public.custo
 -- while it bypasses RLS, it still needs the base table grant.
 -- ============================================================
 grant usage on schema public to authenticated, anon, service_role;
+grant select, insert, update, delete on public.schools to authenticated, service_role;
 grant select, insert, update, delete on public.teachers to authenticated, service_role;
 grant select, insert, update, delete on public.sections to authenticated, service_role;
 grant select, insert, update, delete on public.students to authenticated, service_role;

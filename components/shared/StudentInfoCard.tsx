@@ -2,9 +2,10 @@ interface Props {
   idNumber: string | null
   email: string | null
   sectionName: string | null
+  schoolName?: string | null
 }
 
-export default function StudentInfoCard({ idNumber, email, sectionName }: Props) {
+export default function StudentInfoCard({ idNumber, email, sectionName, schoolName }: Props) {
   return (
     <div>
       <h2 className="font-semibold mb-3">Information</h2>
@@ -21,6 +22,12 @@ export default function StudentInfoCard({ idNumber, email, sectionName }: Props)
           <p className="text-xs text-muted-foreground">Section</p>
           <p className="text-sm font-medium">{sectionName ?? 'Unassigned'}</p>
         </div>
+        {schoolName !== undefined && (
+          <div>
+            <p className="text-xs text-muted-foreground">School</p>
+            <p className="text-sm font-medium">{schoolName ?? '—'}</p>
+          </div>
+        )}
       </div>
     </div>
   )

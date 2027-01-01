@@ -28,8 +28,17 @@ export default async function AdminStudentProfilePage({ params }: Props) {
   if (!student) notFound()
 
   const { data: section } = student.section_id
-    ? await supabase.from('sections').select('name').eq('id', student.section_id).single()
+    ? await supabase.from('sections').select('name, teacher_id').eq('id', student.section_id).single()
     : { data: null }
+
+  let schoolName: string | null = null
+  if (section?.teacher_id) {
+    const { data: sectionTeacher } = await supabase.from('teachers').select('school_id').eq('id', section.teacher_id).single()
+    if (sectionTeacher?.school_id) {
+      const { data: school } = await supabase.from('schools').select('name').eq('id', sectionTeacher.school_id).single()
+      schoolName = school?.name ?? null
+    }
+  }
 
   const { data: allSections } = await supabase
     .from('sections')
@@ -93,7 +102,7 @@ export default async function AdminStudentProfilePage({ params }: Props) {
         </div>
       </div>
 
-      <StudentInfoCard idNumber={student.id_number} email={student.email} sectionName={section?.name ?? null} />
+      <StudentInfoCard idNumber={student.id_number} email={student.email} sectionName={section?.name ?? null} schoolName={schoolName} />
 
       <StudentProgressView
         studentName={student.full_name}

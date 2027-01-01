@@ -13,6 +13,7 @@ interface Student {
   email: string | null
   idNumber: string | null
   sectionName: string | null
+  schoolName: string | null
   isActive: boolean
 }
 
@@ -32,7 +33,8 @@ export default function StudentSearchList({ students }: { students: Student[] })
       return (
         s.full_name.toLowerCase().includes(q) ||
         s.email?.toLowerCase().includes(q) ||
-        s.idNumber?.toLowerCase().includes(q)
+        s.idNumber?.toLowerCase().includes(q) ||
+        s.schoolName?.toLowerCase().includes(q)
       )
     })
   }, [students, query, status])
@@ -88,6 +90,7 @@ export default function StudentSearchList({ students }: { students: Student[] })
                 <p className="text-sm text-muted-foreground">
                   {student.email ?? '—'} · {student.sectionName ?? 'Unassigned'}
                   {student.idNumber && <> · ID: {student.idNumber}</>}
+                  {student.schoolName && <> · {student.schoolName}</>}
                 </p>
               </div>
             </div>
