@@ -22,9 +22,9 @@ export type Database = {
         Relationships: []
       }
       students: {
-        Row: { id: string; section_id: string | null; full_name: string; email: string | null; first_name: string | null; last_name: string | null; id_number: string | null; is_active: boolean; accepted_legal_version: number; created_at: string }
-        Insert: { id: string; section_id?: string | null; full_name: string; email?: string | null; first_name?: string | null; last_name?: string | null; id_number?: string | null; is_active?: boolean; accepted_legal_version?: number; created_at?: string }
-        Update: { id?: string; section_id?: string | null; full_name?: string; email?: string | null; first_name?: string | null; last_name?: string | null; id_number?: string | null; is_active?: boolean; accepted_legal_version?: number; created_at?: string }
+        Row: { id: string; section_id: string | null; teacher_id: string | null; grade_level: number | null; full_name: string; email: string | null; first_name: string | null; last_name: string | null; id_number: string | null; is_active: boolean; accepted_legal_version: number; created_at: string }
+        Insert: { id: string; section_id?: string | null; teacher_id?: string | null; grade_level?: number | null; full_name: string; email?: string | null; first_name?: string | null; last_name?: string | null; id_number?: string | null; is_active?: boolean; accepted_legal_version?: number; created_at?: string }
+        Update: { id?: string; section_id?: string | null; teacher_id?: string | null; grade_level?: number | null; full_name?: string; email?: string | null; first_name?: string | null; last_name?: string | null; id_number?: string | null; is_active?: boolean; accepted_legal_version?: number; created_at?: string }
         Relationships: []
       }
       learn_progress: {

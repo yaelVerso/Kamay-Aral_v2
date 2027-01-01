@@ -116,6 +116,15 @@ create policy "Admin: full access sections" on public.sections
 create table public.students (
   id uuid primary key references auth.users(id) on delete cascade,
   section_id uuid references public.sections(id) on delete set null,
+  -- Deliberately independent of section_id/section_id's teacher, not derived
+  -- from it — groundwork for eventually assigning students to a teacher
+  -- without a section at all (see lib/gradeLevels.ts for context). Nullable:
+  -- existing rows and section-only assignments leave this unset for now.
+  teacher_id uuid references public.teachers(id) on delete set null,
+  -- No check constraint on purpose — the valid range (currently 1-3) lives in
+  -- lib/gradeLevels.ts as an ordinary array, so extending it later is a code
+  -- change, not a migration. Nullable: not collected yet, no UI sets it.
+  grade_level integer,
   full_name text not null,
   first_name text,
   last_name text,
