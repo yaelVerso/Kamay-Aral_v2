@@ -7,13 +7,17 @@ const supabaseHostname = process.env.NEXT_PUBLIC_SUPABASE_URL
   : undefined
 const supabaseOrigin = supabaseHostname ? `https://${supabaseHostname}` : ''
 
-// per-request nonce so script-src avoids 'unsafe-inline' — strict-dynamic lets
-// Next's own nonce'd bootstrap scripts load further chunks/RSC scripts
-function buildCsp(nonce: string): string {
+// EMERGENCY: nonce/strict-dynamic script-src stopped letting Next's own
+// bootstrap/RSC scripts through in production (2027-01-01 login outage —
+// every script on the page was blocked, nonce never reached the rendered
+// tags). Falling back to Next's documented "without nonces" script-src
+// until the nonce pipeline is root-caused; x-nonce plumbing below is left
+// in place since app/layout.tsx still reads it harmlessly.
+function buildCsp(_nonce: string): string {
   // unsafe-eval only in dev, for HMR/fast refresh — never shipped to prod
   const scriptSrc = process.env.NODE_ENV === 'development'
-    ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'unsafe-eval'`
-    : `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`
+    ? `script-src 'self' 'unsafe-inline' 'unsafe-eval'`
+    : `script-src 'self' 'unsafe-inline'`
 
   return [
     `default-src 'self'`,
