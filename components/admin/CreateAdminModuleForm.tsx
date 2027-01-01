@@ -10,6 +10,7 @@ import { toast } from 'sonner'
 import { Plus } from 'lucide-react'
 import { recordAuditLog } from '@/app/actions/audit'
 import { MODULE_COLOR_PRESETS } from '@/components/teacher/CreateCustomModuleForm'
+import { GRADE_LEVELS } from '@/lib/gradeLevels'
 
 export default function CreateAdminModuleForm() {
   const [open, setOpen] = useState(false)
@@ -17,6 +18,7 @@ export default function CreateAdminModuleForm() {
   const [description, setDescription] = useState('')
   const [icon, setIcon] = useState('📚')
   const [color, setColor] = useState<string>(MODULE_COLOR_PRESETS[0].value)
+  const [gradeLevel, setGradeLevel] = useState('')
   const [loading, setLoading] = useState(false)
   const router = useRouter()
 
@@ -35,6 +37,7 @@ export default function CreateAdminModuleForm() {
         icon: icon.trim() || '📚',
         color,
         order: nextOrder,
+        grade_level: gradeLevel ? Number(gradeLevel) : null,
       })
       if (error) throw new Error(error.message)
       await recordAuditLog({ action: 'admin_module.create', description: `created module "${trimmedTitle}"` })
@@ -43,6 +46,7 @@ export default function CreateAdminModuleForm() {
       setDescription('')
       setIcon('📚')
       setColor(MODULE_COLOR_PRESETS[0].value)
+      setGradeLevel('')
       setOpen(false)
       router.refresh()
     } catch (err: unknown) {
@@ -76,6 +80,20 @@ export default function CreateAdminModuleForm() {
       <div className="space-y-1">
         <Label htmlFor="admin-module-description">Description</Label>
         <Input id="admin-module-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Short description shown on the module card" />
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="admin-module-grade">Grade Level</Label>
+        <select
+          id="admin-module-grade"
+          value={gradeLevel}
+          onChange={(e) => setGradeLevel(e.target.value)}
+          className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+        >
+          <option value="">All grades</option>
+          {GRADE_LEVELS.map((g) => (
+            <option key={g} value={g}>Grade {g}</option>
+          ))}
+        </select>
       </div>
       <div className="space-y-1">
         <Label>Color</Label>

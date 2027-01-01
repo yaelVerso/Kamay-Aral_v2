@@ -76,9 +76,9 @@ export type Database = {
         Relationships: []
       }
       admin_modules: {
-        Row: { id: string; title: string; description: string | null; icon: string; color: string; order: number; is_active: boolean; created_at: string }
-        Insert: { id?: string; title: string; description?: string | null; icon?: string; color?: string; order?: number; is_active?: boolean; created_at?: string }
-        Update: { id?: string; title?: string; description?: string | null; icon?: string; color?: string; order?: number; is_active?: boolean; created_at?: string }
+        Row: { id: string; title: string; description: string | null; icon: string; color: string; order: number; grade_level: number | null; is_active: boolean; created_at: string }
+        Insert: { id?: string; title: string; description?: string | null; icon?: string; color?: string; order?: number; grade_level?: number | null; is_active?: boolean; created_at?: string }
+        Update: { id?: string; title?: string; description?: string | null; icon?: string; color?: string; order?: number; grade_level?: number | null; is_active?: boolean; created_at?: string }
         Relationships: []
       }
       admin_submodules: {

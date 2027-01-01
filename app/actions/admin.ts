@@ -6,6 +6,7 @@ import { sendTeacherInviteEmail, sendStudentInviteEmail } from '@/lib/email/temp
 import { recordAuditLog } from '@/app/actions/audit'
 import { isValidStudentId, isValidTeacherId, STUDENT_ID_HINT, TEACHER_ID_HINT } from '@/lib/idNumberPolicy'
 import { readAuthEmailError } from '@/lib/authErrors'
+import { findConflictingTeacherGrade } from '@/lib/queries/teacherAssignments'
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL!
 
@@ -80,12 +81,19 @@ export async function createStudentAction(payload: {
   email: string
   idNumber: string
   sectionId?: string | null
+  teacherId?: string | null
+  gradeLevel?: number | null
 }): Promise<{ error: string } | { error?: undefined }> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Not authenticated' }
 
   const isAdmin = user.user_metadata?.role === 'admin'
+  if (payload.teacherId && !isAdmin) return { error: 'Not authorized' }
+  if (payload.teacherId && payload.gradeLevel) {
+    const conflict = await findConflictingTeacherGrade(supabase, payload.teacherId, payload.gradeLevel)
+    if (conflict !== null) return { error: `This teacher already has Grade ${conflict} students assigned — one teacher handles one grade at a time.` }
+  }
 
   if (payload.sectionId) {
     const { data: section } = await supabase
@@ -121,6 +129,8 @@ export async function createStudentAction(payload: {
   const { error: studentError } = await admin.from('students').insert({
     id: userId,
     section_id: payload.sectionId ?? null,
+    teacher_id: payload.teacherId ?? null,
+    grade_level: payload.gradeLevel ?? null,
     full_name: fullName,
     first_name: firstName,
     last_name: lastName,
@@ -307,6 +317,8 @@ export async function updateStudentAction(payload: {
   idNumber: string
   email: string
   sectionId: string | null
+  teacherId?: string | null
+  gradeLevel?: number | null
 }): Promise<{ error: string } | { error?: undefined }> {
   await requireAdmin()
   const admin = createAdminClient()
@@ -319,6 +331,11 @@ export async function updateStudentAction(payload: {
 
   if (!isValidStudentId(idNumber)) return { error: STUDENT_ID_HINT }
 
+  if (payload.teacherId && payload.gradeLevel) {
+    const conflict = await findConflictingTeacherGrade(admin, payload.teacherId, payload.gradeLevel, payload.studentId)
+    if (conflict !== null) return { error: `This teacher already has Grade ${conflict} students assigned — one teacher handles one grade at a time.` }
+  }
+
   const { error: authError } = await admin.auth.admin.updateUserById(payload.studentId, {
     email,
     user_metadata: { full_name: fullName },
@@ -327,7 +344,16 @@ export async function updateStudentAction(payload: {
 
   const { error } = await admin
     .from('students')
-    .update({ full_name: fullName, first_name: firstName, last_name: lastName, id_number: idNumber, email, section_id: payload.sectionId })
+    .update({
+      full_name: fullName,
+      first_name: firstName,
+      last_name: lastName,
+      id_number: idNumber,
+      email,
+      section_id: payload.sectionId,
+      teacher_id: payload.teacherId ?? null,
+      grade_level: payload.gradeLevel ?? null,
+    })
     .eq('id', payload.studentId)
   if (error) {
     if (error.code === '23505') return { error: 'That ID number is already in use.' }

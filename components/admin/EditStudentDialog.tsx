@@ -17,11 +17,19 @@ import { toast } from 'sonner'
 import { Pencil } from 'lucide-react'
 import { updateStudentAction } from '@/app/actions/admin'
 import { isValidStudentId, STUDENT_ID_HINT, STUDENT_ID_LENGTH } from '@/lib/idNumberPolicy'
+import { GRADE_LEVELS } from '@/lib/gradeLevels'
 
 interface SectionOption {
   id: string
   name: string
   teacherName: string
+}
+
+interface TeacherOption {
+  id: string
+  name: string
+  schoolName: string | null
+  gradeLevel: number | null
 }
 
 interface Props {
@@ -32,9 +40,12 @@ interface Props {
   idNumber: string
   sectionId: string | null
   sections: SectionOption[]
+  teacherId?: string | null
+  gradeLevel?: number | null
+  teachers?: TeacherOption[]
 }
 
-export default function EditStudentDialog({ studentId, firstName: initialFirst, lastName: initialLast, email: initialEmail, idNumber: initialIdNumber, sectionId: initialSectionId, sections }: Props) {
+export default function EditStudentDialog({ studentId, firstName: initialFirst, lastName: initialLast, email: initialEmail, idNumber: initialIdNumber, sectionId: initialSectionId, sections, teacherId: initialTeacherId, gradeLevel: initialGradeLevel, teachers = [] }: Props) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [firstName, setFirstName] = useState(initialFirst)
@@ -42,7 +53,12 @@ export default function EditStudentDialog({ studentId, firstName: initialFirst, 
   const [email, setEmail] = useState(initialEmail)
   const [idNumber, setIdNumber] = useState(initialIdNumber)
   const [sectionId, setSectionId] = useState(initialSectionId ?? '')
+  const [gradeLevel, setGradeLevel] = useState(initialGradeLevel != null ? String(initialGradeLevel) : '')
+  const [teacherId, setTeacherId] = useState(initialTeacherId ?? '')
   const [loading, setLoading] = useState(false)
+
+  const gradeLevelNum = gradeLevel ? Number(gradeLevel) : null
+  const eligibleTeachers = teachers.filter((t) => t.gradeLevel === null || t.gradeLevel === gradeLevelNum || t.id === teacherId)
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
@@ -59,6 +75,8 @@ export default function EditStudentDialog({ studentId, firstName: initialFirst, 
         email,
         idNumber,
         sectionId: sectionId || null,
+        teacherId: teacherId || null,
+        gradeLevel: gradeLevelNum,
       })
       if (result.error) {
         toast.error(result.error)
@@ -122,6 +140,36 @@ export default function EditStudentDialog({ studentId, firstName: initialFirst, 
                 <option key={s.id} value={s.id}>{s.name} — {s.teacherName}</option>
               ))}
             </select>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="edit-grade">Grade Level</Label>
+            <select
+              id="edit-grade"
+              value={gradeLevel}
+              onChange={(e) => { setGradeLevel(e.target.value); setTeacherId('') }}
+              className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+            >
+              <option value="">Unset</option>
+              {GRADE_LEVELS.map((g) => (
+                <option key={g} value={g}>Grade {g}</option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="edit-direct-teacher">Direct Teacher</Label>
+            <select
+              id="edit-direct-teacher"
+              value={teacherId}
+              onChange={(e) => setTeacherId(e.target.value)}
+              disabled={!gradeLevel}
+              className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm disabled:opacity-50"
+            >
+              <option value="">None</option>
+              {eligibleTeachers.map((t) => (
+                <option key={t.id} value={t.id}>{t.name}{t.schoolName ? ` — ${t.schoolName}` : ''}</option>
+              ))}
+            </select>
+            {!gradeLevel && <p className="text-xs text-muted-foreground">Set a grade level first — only teachers who already teach that grade (or have none yet) are shown.</p>}
           </div>
           <DialogFooter>
             <Button type="submit" disabled={loading} className="bg-[var(--brand-secondary)] hover:bg-[var(--brand-secondary-hover)]">

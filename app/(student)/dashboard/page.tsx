@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
-import { getAllAdminModulesWithContent, getTeacherIdForStudent } from '@/lib/queries/adminContent'
+import { getAllAdminModulesWithContent, getTeacherIdForStudent, getGradeLevelForStudent } from '@/lib/queries/adminContent'
 import Link from 'next/link'
 import ProgressRing from '@/components/student/ProgressRing'
 import { moduleColorStyle } from '@/lib/moduleColorStyle'
@@ -7,12 +7,15 @@ import { moduleColorStyle } from '@/lib/moduleColorStyle'
 export default async function DashboardPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  const teacherId = await getTeacherIdForStudent(supabase, user!.id)
+  const [teacherId, gradeLevel] = await Promise.all([
+    getTeacherIdForStudent(supabase, user!.id),
+    getGradeLevelForStudent(supabase, user!.id),
+  ])
 
   const [{ data: student }, { data: learnRows }, adminModules] = await Promise.all([
     supabase.from('students').select('first_name, full_name').eq('id', user!.id).single(),
     supabase.from('learn_progress').select('module_id, item_id').eq('student_id', user!.id),
-    getAllAdminModulesWithContent(supabase, teacherId),
+    getAllAdminModulesWithContent(supabase, teacherId, gradeLevel),
   ])
 
   function moduleProgress(moduleId: string, totalItems: number): number {

@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { getAdminModuleTree, getTeacherIdForStudent } from '@/lib/queries/adminContent'
+import { getAdminModuleTree, getTeacherIdForStudent, getGradeLevelForStudent } from '@/lib/queries/adminContent'
 import QuizGate from '@/components/quiz/QuizGate'
 
 interface Props {
@@ -14,8 +14,11 @@ export default async function MainQuizPage({ params }: Props) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const teacherId = await getTeacherIdForStudent(supabase, user.id)
-  const mod = await getAdminModuleTree(supabase, moduleId, teacherId)
+  const [teacherId, gradeLevel] = await Promise.all([
+    getTeacherIdForStudent(supabase, user.id),
+    getGradeLevelForStudent(supabase, user.id),
+  ])
+  const mod = await getAdminModuleTree(supabase, moduleId, teacherId, gradeLevel)
   const submodule = mod?.subModules.find((sm) => sm.id === submoduleId)
   if (!mod || !submodule) notFound()
   if (submodule.items.length < 3) redirect(`/main/${moduleId}`)

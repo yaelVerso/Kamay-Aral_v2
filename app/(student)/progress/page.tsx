@@ -1,13 +1,16 @@
 import { createClient } from '@/lib/supabase/server'
 import { getAssignedCustomModules } from '@/lib/queries/customContent'
-import { getAllAdminModulesWithContent, getTeacherIdForStudent } from '@/lib/queries/adminContent'
+import { getAllAdminModulesWithContent, getTeacherIdForStudent, getGradeLevelForStudent } from '@/lib/queries/adminContent'
 import ProgressRing from '@/components/student/ProgressRing'
 import ModuleAccordion from '@/components/shared/ModuleAccordion'
 
 export default async function ProgressPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  const teacherId = await getTeacherIdForStudent(supabase, user!.id)
+  const [teacherId, gradeLevel] = await Promise.all([
+    getTeacherIdForStudent(supabase, user!.id),
+    getGradeLevelForStudent(supabase, user!.id),
+  ])
 
   const [{ data: learnRows }, { data: attempts }, customModules, adminModules] = await Promise.all([
     supabase.from('learn_progress').select('module_id, item_id').eq('student_id', user!.id),
@@ -18,7 +21,7 @@ export default async function ProgressPage() {
       .eq('is_active', true)
       .not('submitted_at', 'is', null),
     getAssignedCustomModules(supabase),
-    getAllAdminModulesWithContent(supabase, teacherId),
+    getAllAdminModulesWithContent(supabase, teacherId, gradeLevel),
   ])
 
   function moduleProgress(moduleId: string, totalItems: number): number {

@@ -7,3 +7,7 @@ export type GradeLevel = (typeof GRADE_LEVELS)[number]
 export function isValidGradeLevel(value: number): value is GradeLevel {
   return (GRADE_LEVELS as readonly number[]).includes(value)
 }
+
+export function gradeLevelLabel(value: number | null): string {
+  return value === null ? 'All grades' : `Grade ${value}`
+}

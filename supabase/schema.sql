@@ -637,6 +637,10 @@ create table public.admin_modules (
   icon text not null default '📚',
   color text not null default 'bg-[#BBE587] shadow-[0_4px_0_#82B740] hover:bg-[#A6E05F]',
   "order" integer not null default 0,
+  -- Null means visible to every grade — existing modules stay visible to
+  -- everyone until an admin explicitly tags them. Same no-check-constraint
+  -- reasoning as students.grade_level: valid values live in lib/gradeLevels.ts.
+  grade_level integer,
   -- Archived (not deleted) content is hidden from students/teachers but the
   -- row stays intact, so quiz_settings/quiz_attempts/practice_answers that
   -- already reference it (via an unconstrained text submodule_id, not an FK)

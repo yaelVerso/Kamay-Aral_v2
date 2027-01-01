@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { getAdminModuleTree, getTeacherIdForStudent } from '@/lib/queries/adminContent'
+import { getAdminModuleTree, getTeacherIdForStudent, getGradeLevelForStudent } from '@/lib/queries/adminContent'
 import Link from 'next/link'
 import { ChevronLeft, Lock, CheckCircle2 } from 'lucide-react'
 
@@ -9,8 +9,11 @@ export default async function MainModulePage({ params }: { params: Promise<{ mod
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
-  const teacherId = await getTeacherIdForStudent(supabase, user!.id)
-  const mod = await getAdminModuleTree(supabase, moduleId, teacherId)
+  const [teacherId, gradeLevel] = await Promise.all([
+    getTeacherIdForStudent(supabase, user!.id),
+    getGradeLevelForStudent(supabase, user!.id),
+  ])
+  const mod = await getAdminModuleTree(supabase, moduleId, teacherId, gradeLevel)
   if (!mod) notFound()
 
   const [{ data: attempts }, { data: student }] = await Promise.all([

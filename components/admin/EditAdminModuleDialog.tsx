@@ -18,6 +18,7 @@ import { toast } from 'sonner'
 import { Pencil } from 'lucide-react'
 import { recordAuditLog } from '@/app/actions/audit'
 import { MODULE_COLOR_PRESETS } from '@/components/teacher/CreateCustomModuleForm'
+import { GRADE_LEVELS } from '@/lib/gradeLevels'
 
 interface Props {
   moduleId: string
@@ -25,14 +26,16 @@ interface Props {
   initialDescription: string | null
   initialIcon: string
   initialColor: string
+  initialGradeLevel?: number | null
 }
 
-export default function EditAdminModuleDialog({ moduleId, initialTitle, initialDescription, initialIcon, initialColor }: Props) {
+export default function EditAdminModuleDialog({ moduleId, initialTitle, initialDescription, initialIcon, initialColor, initialGradeLevel }: Props) {
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState(initialTitle)
   const [description, setDescription] = useState(initialDescription ?? '')
   const [icon, setIcon] = useState(initialIcon)
   const [color, setColor] = useState(initialColor)
+  const [gradeLevel, setGradeLevel] = useState(initialGradeLevel != null ? String(initialGradeLevel) : '')
   const [loading, setLoading] = useState(false)
   const router = useRouter()
 
@@ -48,6 +51,7 @@ export default function EditAdminModuleDialog({ moduleId, initialTitle, initialD
         description: description.trim() || null,
         icon: icon.trim() || '📚',
         color,
+        grade_level: gradeLevel ? Number(gradeLevel) : null,
       }).eq('id', moduleId)
       if (error) throw new Error(error.message)
       await recordAuditLog({ action: 'admin_module.update', description: `updated module "${trimmedTitle}"` })
@@ -90,6 +94,20 @@ export default function EditAdminModuleDialog({ moduleId, initialTitle, initialD
           <div className="space-y-1">
             <Label htmlFor="edit-admin-module-description">Description</Label>
             <Input id="edit-admin-module-description" value={description} onChange={(e) => setDescription(e.target.value)} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="edit-admin-module-grade">Grade Level</Label>
+            <select
+              id="edit-admin-module-grade"
+              value={gradeLevel}
+              onChange={(e) => setGradeLevel(e.target.value)}
+              className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+            >
+              <option value="">All grades</option>
+              {GRADE_LEVELS.map((g) => (
+                <option key={g} value={g}>Grade {g}</option>
+              ))}
+            </select>
           </div>
           <div className="space-y-1">
             <Label>Color</Label>

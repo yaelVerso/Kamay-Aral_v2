@@ -13,6 +13,7 @@ import { deactivateStudentAction, reactivateStudentAction, resendStudentInviteAc
 import { Badge } from '@/components/ui/badge'
 import GenerateReportButton from '@/components/shared/GenerateReportButton'
 import StudentProgressReportButton from '@/components/shared/StudentProgressReportButton'
+import { getTeacherGradeOptions } from '@/lib/queries/teacherAssignments'
 
 interface Props { params: Promise<{ studentId: string }> }
 
@@ -22,7 +23,7 @@ export default async function AdminStudentProfilePage({ params }: Props) {
 
   const { data: student } = await supabase
     .from('students')
-    .select('id, full_name, first_name, last_name, email, id_number, section_id, is_active')
+    .select('id, full_name, first_name, last_name, email, id_number, section_id, teacher_id, grade_level, is_active')
     .eq('id', studentId)
     .single()
   if (!student) notFound()
@@ -31,11 +32,14 @@ export default async function AdminStudentProfilePage({ params }: Props) {
     ? await supabase.from('sections').select('name, teacher_id').eq('id', student.section_id).single()
     : { data: null }
 
+  // A student's school is derived from their teacher — their own direct
+  // teacher_id if set, otherwise their section's teacher.
+  const effectiveTeacherId = student.teacher_id ?? section?.teacher_id ?? null
   let schoolName: string | null = null
-  if (section?.teacher_id) {
-    const { data: sectionTeacher } = await supabase.from('teachers').select('school_id').eq('id', section.teacher_id).single()
-    if (sectionTeacher?.school_id) {
-      const { data: school } = await supabase.from('schools').select('name').eq('id', sectionTeacher.school_id).single()
+  if (effectiveTeacherId) {
+    const { data: effectiveTeacher } = await supabase.from('teachers').select('school_id').eq('id', effectiveTeacherId).single()
+    if (effectiveTeacher?.school_id) {
+      const { data: school } = await supabase.from('schools').select('name').eq('id', effectiveTeacher.school_id).single()
       schoolName = school?.name ?? null
     }
   }
@@ -55,9 +59,10 @@ export default async function AdminStudentProfilePage({ params }: Props) {
     teacherName: teacherNameById.get(s.teacher_id) ?? 'Unknown',
   }))
 
-  const [{ learnProgress, attempts, answers, practiceAnswers }, allModules] = await Promise.all([
+  const [{ learnProgress, attempts, answers, practiceAnswers }, allModules, teacherOptions] = await Promise.all([
     getStudentProgress(supabase, studentId),
     getReportableModulesForSection(supabase, student.section_id),
+    getTeacherGradeOptions(supabase),
   ])
   const pickableModules = toPickableFromModules(allModules)
 
@@ -89,6 +94,9 @@ export default async function AdminStudentProfilePage({ params }: Props) {
             idNumber={student.id_number ?? ''}
             sectionId={student.section_id}
             sections={sectionOptions}
+            teacherId={student.teacher_id}
+            gradeLevel={student.grade_level}
+            teachers={teacherOptions}
           />
           <ResendInviteButton id={student.id} resendAction={resendStudentInviteAction} />
           <AccountStatusToggle
@@ -102,7 +110,7 @@ export default async function AdminStudentProfilePage({ params }: Props) {
         </div>
       </div>
 
-      <StudentInfoCard idNumber={student.id_number} email={student.email} sectionName={section?.name ?? null} schoolName={schoolName} />
+      <StudentInfoCard idNumber={student.id_number} email={student.email} sectionName={section?.name ?? null} schoolName={schoolName} gradeLevel={student.grade_level} />
 
       <StudentProgressView
         studentName={student.full_name}

@@ -83,6 +83,20 @@ export async function getTeacherIdForStudent(supabase: SupabaseServerClient, stu
   return section?.teacher_id ?? null
 }
 
+/** A student's own grade_level — null if unset. Used to filter admin_modules by grade. */
+export async function getGradeLevelForStudent(supabase: SupabaseServerClient, studentId: string): Promise<number | null> {
+  const { data: student } = await supabase.from('students').select('grade_level').eq('id', studentId).maybeSingle()
+  return student?.grade_level ?? null
+}
+
+// A module with grade_level null is visible to everyone; otherwise it only
+// matches a student whose own grade_level equals it exactly — a student with
+// no grade_level set yet (null) won't match any grade-tagged module.
+function matchesGrade(moduleGradeLevel: number | null, studentGradeLevel: number | null | undefined): boolean {
+  if (moduleGradeLevel === null) return true
+  return studentGradeLevel !== null && studentGradeLevel !== undefined && moduleGradeLevel === studentGradeLevel
+}
+
 async function getOverridesBySignId(
   supabase: SupabaseServerClient,
   signIds: string[],
@@ -109,15 +123,21 @@ async function getOverridesBySignId(
  * teacherId (the viewing student's own teacher, from getTeacherIdForStudent)
  * applies that teacher's sign overrides, if any — omit for teacher/admin
  * viewers, who should always see admin's own original content.
+ *
+ * studentGradeLevel (from getGradeLevelForStudent) gates grade-tagged modules
+ * — pass it for a student viewer (even if their grade_level is null) so a
+ * module tagged for a different grade 404s instead of rendering; omit it
+ * entirely for teacher/admin viewers, who should always see every module.
  */
-export async function getAdminModuleTree(supabase: SupabaseServerClient, moduleId: string, teacherId?: string | null): Promise<Module | null> {
+export async function getAdminModuleTree(supabase: SupabaseServerClient, moduleId: string, teacherId?: string | null, studentGradeLevel?: number | null): Promise<Module | null> {
   const { data: mod } = await supabase
     .from('admin_modules')
-    .select('id, title, description, icon, color, order')
+    .select('id, title, description, icon, color, order, grade_level')
     .eq('id', moduleId)
     .eq('is_active', true)
     .maybeSingle()
   if (!mod) return null
+  if (studentGradeLevel !== undefined && !matchesGrade(mod.grade_level, studentGradeLevel)) return null
 
   const { data: submodules } = await supabase
     .from('admin_submodules')
@@ -205,14 +225,18 @@ export async function getAllAdminModules(supabase: SupabaseServerClient): Promis
  * Every admin module, each with its full sub-module/sign tree — used by
  * the student-facing module list (admin content is visible to everyone,
  * no per-student/per-section filtering needed beyond applying teacherId's
- * overrides, same as getAdminModuleTree).
+ * overrides and studentGradeLevel's grade gating, same as getAdminModuleTree
+ * — see its doc comment for when to pass studentGradeLevel).
  */
-export async function getAllAdminModulesWithContent(supabase: SupabaseServerClient, teacherId?: string | null): Promise<Module[]> {
-  const { data: modules } = await supabase
+export async function getAllAdminModulesWithContent(supabase: SupabaseServerClient, teacherId?: string | null, studentGradeLevel?: number | null): Promise<Module[]> {
+  const { data: allModules } = await supabase
     .from('admin_modules')
-    .select('id, title, description, icon, color, order')
+    .select('id, title, description, icon, color, order, grade_level')
     .eq('is_active', true)
     .order('order')
+  const modules = studentGradeLevel === undefined
+    ? allModules
+    : allModules?.filter((mod) => matchesGrade(mod.grade_level, studentGradeLevel))
   if (!modules || modules.length === 0) return []
 
   const moduleIds = modules.map((m) => m.id)

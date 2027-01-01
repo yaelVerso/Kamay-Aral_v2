@@ -17,20 +17,34 @@ import { toast } from 'sonner'
 import { Plus } from 'lucide-react'
 import { createStudentAction } from '@/app/actions/admin'
 import { isValidStudentId, STUDENT_ID_HINT, STUDENT_ID_LENGTH } from '@/lib/idNumberPolicy'
+import { GRADE_LEVELS } from '@/lib/gradeLevels'
+
+interface TeacherOption {
+  id: string
+  name: string
+  schoolName: string | null
+  gradeLevel: number | null
+}
 
 interface Props {
   sectionId?: string
   triggerLabel?: string
+  teachers?: TeacherOption[]
 }
 
-export default function CreateStudentDialog({ sectionId, triggerLabel = 'Create Student Account' }: Props) {
+export default function CreateStudentDialog({ sectionId, triggerLabel = 'Create Student Account', teachers = [] }: Props) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
   const [idNumber, setIdNumber] = useState('')
+  const [gradeLevel, setGradeLevel] = useState('')
+  const [teacherId, setTeacherId] = useState('')
   const [loading, setLoading] = useState(false)
+
+  const gradeLevelNum = gradeLevel ? Number(gradeLevel) : null
+  const eligibleTeachers = teachers.filter((t) => t.gradeLevel === null || t.gradeLevel === gradeLevelNum)
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
@@ -40,13 +54,21 @@ export default function CreateStudentDialog({ sectionId, triggerLabel = 'Create 
     }
     setLoading(true)
     try {
-      const result = await createStudentAction({ firstName, lastName, email, idNumber, sectionId })
+      const result = await createStudentAction({
+        firstName,
+        lastName,
+        email,
+        idNumber,
+        sectionId,
+        teacherId: sectionId ? undefined : (teacherId || null),
+        gradeLevel: sectionId ? undefined : gradeLevelNum,
+      })
       if (result.error) {
         toast.error(result.error)
         return
       }
       toast.success(`Invite sent to ${email}`)
-      setFirstName(''); setLastName(''); setEmail(''); setIdNumber(''); setOpen(false)
+      setFirstName(''); setLastName(''); setEmail(''); setIdNumber(''); setGradeLevel(''); setTeacherId(''); setOpen(false)
       router.refresh()
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Failed to create student account')
@@ -65,7 +87,7 @@ export default function CreateStudentDialog({ sectionId, triggerLabel = 'Create 
         <DialogHeader>
           <DialogTitle>Create Student Account</DialogTitle>
           <DialogDescription>
-            An email invitation will be sent to the address below so the account's password can be set.
+            An email invitation will be sent to the address below so the account&apos;s password can be set.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleCreate} className="space-y-3">
@@ -92,6 +114,40 @@ export default function CreateStudentDialog({ sectionId, triggerLabel = 'Create 
             <Label htmlFor="email">Email</Label>
             <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </div>
+          {!sectionId && (
+            <>
+              <div className="space-y-1">
+                <Label htmlFor="create-grade">Grade Level</Label>
+                <select
+                  id="create-grade"
+                  value={gradeLevel}
+                  onChange={(e) => { setGradeLevel(e.target.value); setTeacherId('') }}
+                  className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+                >
+                  <option value="">Unset</option>
+                  {GRADE_LEVELS.map((g) => (
+                    <option key={g} value={g}>Grade {g}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="create-direct-teacher">Direct Teacher</Label>
+                <select
+                  id="create-direct-teacher"
+                  value={teacherId}
+                  onChange={(e) => setTeacherId(e.target.value)}
+                  disabled={!gradeLevel}
+                  className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm disabled:opacity-50"
+                >
+                  <option value="">None</option>
+                  {eligibleTeachers.map((t) => (
+                    <option key={t.id} value={t.id}>{t.name}{t.schoolName ? ` — ${t.schoolName}` : ''}</option>
+                  ))}
+                </select>
+                {!gradeLevel && <p className="text-xs text-muted-foreground">Set a grade level first — only teachers who already teach that grade (or have none yet) are shown.</p>}
+              </div>
+            </>
+          )}
           <DialogFooter>
             <Button type="submit" disabled={loading} className="bg-[var(--brand-secondary)] hover:bg-[var(--brand-secondary-hover)]">
               {loading ? 'Sending invite…' : 'Send Invite'}

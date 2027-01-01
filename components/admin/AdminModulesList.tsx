@@ -10,6 +10,7 @@ import EditAdminModuleDialog from '@/components/admin/EditAdminModuleDialog'
 import ReorderableList from '@/components/admin/ReorderableList'
 import { createClient } from '@/lib/supabase/client'
 import { persistOrder } from '@/lib/reorder'
+import { gradeLevelLabel } from '@/lib/gradeLevels'
 import { toast } from 'sonner'
 
 interface ModuleRow {
@@ -18,6 +19,7 @@ interface ModuleRow {
   description: string | null
   icon: string
   color: string
+  gradeLevel: number | null
   isActive: boolean
   submoduleCount: number
 }
@@ -75,6 +77,7 @@ export default function AdminModulesList({ modules, createButton }: Props) {
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <p className="font-semibold truncate">{mod.title}</p>
+                    <Badge variant="outline">{gradeLevelLabel(mod.gradeLevel)}</Badge>
                     {!mod.isActive && <Badge variant="secondary">Archived</Badge>}
                   </div>
                   <p className="text-sm text-muted-foreground">
@@ -91,6 +94,7 @@ export default function AdminModulesList({ modules, createButton }: Props) {
                 initialDescription={mod.description}
                 initialIcon={mod.icon}
                 initialColor={mod.color}
+                initialGradeLevel={mod.gradeLevel}
               />
             </div>
           </div>
