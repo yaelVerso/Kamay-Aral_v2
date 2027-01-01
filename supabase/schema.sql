@@ -148,41 +148,51 @@ create unique index students_id_number_key on public.students (id_number) where 
 create policy "Students: own row" on public.students
   for select using (auth.uid() = id);
 
--- Teachers read/write students in their sections
--- USING governs which existing rows a teacher can touch (must currently be
--- in one of their own sections). WITH CHECK governs what the row is allowed
--- to become afterward — either still one of their own sections, or NULL
--- (unassigned), since "remove student from section" sets section_id to NULL
--- and would otherwise fail the same condition it's using to become valid.
+-- Teachers read/write students in their sections, or assigned directly to
+-- them via teacher_id (students.teacher_id, independent of section_id).
+-- USING governs which existing rows a teacher can touch. WITH CHECK governs
+-- what the row is allowed to become afterward — either still the teacher's
+-- own (section or direct), or NULL/unassigned, since "remove student from
+-- section" sets section_id to NULL and would otherwise fail the same
+-- condition it's using to become valid.
 create policy "Teachers: manage students" on public.students
   for all using (
     section_id in (
       select id from public.sections where teacher_id = auth.uid()
     )
+    or teacher_id = auth.uid()
   )
   with check (
-    section_id is null
-    or section_id in (
-      select id from public.sections where teacher_id = auth.uid()
+    (
+      section_id is null
+      or section_id in (
+        select id from public.sections where teacher_id = auth.uid()
+      )
     )
+    and (teacher_id is null or teacher_id = auth.uid())
   );
 
--- Teachers can view unassigned students (to add them to a section)
+-- Teachers can view students unclaimed by anyone (no section AND no direct
+-- teacher_id) — to add them to a section. A student with teacher_id set
+-- (even without a section) is already someone's and must not show up here.
 create policy "Teachers: view unassigned students" on public.students
   for select using (
     section_id is null
+    and teacher_id is null
     and exists (select 1 from public.teachers t where t.id = auth.uid())
   );
 
--- Teachers can claim an unassigned student into one of their own sections.
--- Separate from "Teachers: manage students" because that policy's USING
--- clause only matches rows already in one of the teacher's sections — an
--- unassigned (section_id is null) row never matches it, so without this,
--- the UPDATE in addExistingStudentToSectionAction silently affects zero
--- rows under RLS instead of erroring, making it look like it "succeeded".
+-- Teachers can claim a fully-unassigned student (no section AND no direct
+-- teacher_id) into one of their own sections. Separate from "Teachers:
+-- manage students" because that policy's USING clause only matches rows
+-- already belonging to the teacher — an unclaimed row never matches it, so
+-- without this, the UPDATE in addExistingStudentToSectionAction silently
+-- affects zero rows under RLS instead of erroring, making it look like it
+-- "succeeded".
 create policy "Teachers: claim unassigned students" on public.students
   for update using (
     section_id is null
+    and teacher_id is null
     and exists (select 1 from public.teachers t where t.id = auth.uid())
   )
   with check (
