@@ -60,6 +60,12 @@ create table public.teachers (
   -- ban/unban the auth.users row so a deactivated account can't sign in at
   -- all. This column is just for display/filtering; the ban is the real gate.
   is_active boolean not null default true,
+  -- True for every admin-created teacher (the only path before self-registration
+  -- existed), so the default keeps them unaffected. Self-registered teachers
+  -- (registerTeacherAction) insert this as false — middleware redirects them to
+  -- /pending-approval instead of /teacher until approveTeacherAction flips it,
+  -- which is also where admin fills in the required id_number.
+  is_approved boolean not null default true,
   created_at timestamptz not null default now()
 );
 alter table public.teachers enable row level security;

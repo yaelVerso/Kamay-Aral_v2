@@ -10,9 +10,9 @@ export type Database = {
         Relationships: []
       }
       teachers: {
-        Row: { id: string; full_name: string; first_name: string | null; last_name: string | null; id_number: string | null; school_id: string | null; is_active: boolean; created_at: string }
-        Insert: { id: string; full_name: string; first_name?: string | null; last_name?: string | null; id_number?: string | null; school_id?: string | null; is_active?: boolean; created_at?: string }
-        Update: { id?: string; full_name?: string; first_name?: string | null; last_name?: string | null; id_number?: string | null; school_id?: string | null; is_active?: boolean; created_at?: string }
+        Row: { id: string; full_name: string; first_name: string | null; last_name: string | null; id_number: string | null; school_id: string | null; is_active: boolean; is_approved: boolean; created_at: string }
+        Insert: { id: string; full_name: string; first_name?: string | null; last_name?: string | null; id_number?: string | null; school_id?: string | null; is_active?: boolean; is_approved?: boolean; created_at?: string }
+        Update: { id?: string; full_name?: string; first_name?: string | null; last_name?: string | null; id_number?: string | null; school_id?: string | null; is_active?: boolean; is_approved?: boolean; created_at?: string }
         Relationships: []
       }
       sections: {

@@ -92,9 +92,17 @@ export async function updateSession(request: NextRequest) {
     return withSecurityHeaders(supabaseResponse)
   }
 
+  // Only set for role === 'teacher' (see below) — avoids a table lookup for
+  // every request when it can't possibly matter.
+  let teacherIsApproved = true
+  if (user?.user_metadata?.role === 'teacher') {
+    const { data: teacherRow } = await supabase.from('teachers').select('is_approved').eq('id', user.id).single()
+    teacherIsApproved = teacherRow?.is_approved ?? true
+  }
+
   function destinationFor(role: string | undefined) {
     if (role === 'admin') return '/admin/overview'
-    if (role === 'teacher') return '/teacher/dashboard'
+    if (role === 'teacher') return teacherIsApproved ? '/teacher/dashboard' : '/pending-approval'
     return '/dashboard'
   }
 
@@ -104,7 +112,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Routes that don't require auth
-  const publicRoutes = ['/login', '/forgot-password']
+  const publicRoutes = ['/login', '/forgot-password', '/register']
   if (publicRoutes.includes(pathname)) {
     if (user) {
       return withSecurityHeaders(NextResponse.redirect(new URL(destinationFor(user.user_metadata?.role), request.url)))
@@ -115,6 +123,19 @@ export async function updateSession(request: NextRequest) {
   // Unauthenticated → login
   if (!user) {
     return withSecurityHeaders(NextResponse.redirect(new URL('/login', request.url)))
+  }
+
+  // An unapproved teacher can only ever see the pending-approval page —
+  // everywhere else (including /teacher and the root redirect below) bounces
+  // back here until approveTeacherAction flips is_approved.
+  if (user.user_metadata?.role === 'teacher' && !teacherIsApproved) {
+    if (pathname !== '/pending-approval') {
+      return withSecurityHeaders(NextResponse.redirect(new URL('/pending-approval', request.url)))
+    }
+    return withSecurityHeaders(supabaseResponse)
+  }
+  if (pathname === '/pending-approval') {
+    return withSecurityHeaders(NextResponse.redirect(new URL(destinationFor(user.user_metadata?.role), request.url)))
   }
 
   // Root path always sends signed-in users to their role's landing page

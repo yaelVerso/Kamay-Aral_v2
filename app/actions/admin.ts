@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { sendTeacherInviteEmail, sendStudentInviteEmail } from '@/lib/email/templates'
 import { recordAuditLog } from '@/app/actions/audit'
 import { isValidStudentId, isValidTeacherId, STUDENT_ID_HINT, TEACHER_ID_HINT } from '@/lib/idNumberPolicy'
+import { readAuthEmailError } from '@/lib/authErrors'
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL!
 
@@ -17,17 +18,6 @@ async function requireAdmin() {
   return { supabase, user }
 }
 
-// Supabase's admin auth API sometimes returns a duplicate-email failure with
-// a response body that has none of msg/message/error_description/error, so
-// supabase-js falls back to JSON.stringify()'ing it — authError.message ends
-// up being the literal string "{}" instead of anything readable. The error
-// code isn't reliably populated for this case either, so treat any blank or
-// "{}" message as "email already in use" rather than surfacing it raw.
-function readAuthEmailError(authError: { message: string; code?: string }): string {
-  if (authError.code === 'email_exists') return 'That email is already in use.'
-  if (!authError.message || authError.message === '{}') return 'That email is already in use.'
-  return authError.message
-}
 
 // Returns { error } instead of throwing — a thrown Server Action error gets
 // redacted by Next.js in production (surfaces client-side as an opaque
@@ -195,6 +185,48 @@ export async function reactivateTeacherAction(teacherId: string) {
   if (error) throw new Error(error.message)
 
   await recordAuditLog({ action: 'teacher.reactivate', description: `reactivated teacher account for ${teacher?.full_name ?? 'a teacher'}` })
+}
+
+// Returns { error } instead of throwing — same reasoning as createTeacherAction.
+export async function approveTeacherAction(payload: {
+  teacherId: string
+  idNumber: string
+  schoolId?: string | null
+}): Promise<{ error: string } | { error?: undefined }> {
+  await requireAdmin()
+  const admin = createAdminClient()
+
+  const idNumber = payload.idNumber.trim()
+  if (!isValidTeacherId(idNumber)) return { error: TEACHER_ID_HINT }
+
+  const { data: teacher } = await admin.from('teachers').select('full_name').eq('id', payload.teacherId).single()
+
+  const { error } = await admin
+    .from('teachers')
+    .update({ is_approved: true, id_number: idNumber, school_id: payload.schoolId || null })
+    .eq('id', payload.teacherId)
+  if (error) {
+    if (error.code === '23505') return { error: 'That ID number is already in use.' }
+    return { error: error.message }
+  }
+
+  await recordAuditLog({ action: 'teacher.approve', description: `approved teacher registration for ${teacher?.full_name ?? 'a teacher'}` })
+  return {}
+}
+
+// Self-registered accounts are never activated, so unlike deactivation there's
+// nothing to preserve — delete the auth.users row outright, which cascades to
+// the teachers row (teachers.id references auth.users(id) on delete cascade).
+export async function rejectTeacherAction(teacherId: string) {
+  await requireAdmin()
+  const admin = createAdminClient()
+
+  const { data: teacher } = await admin.from('teachers').select('full_name').eq('id', teacherId).single()
+
+  const { error } = await admin.auth.admin.deleteUser(teacherId)
+  if (error) throw new Error(error.message)
+
+  await recordAuditLog({ action: 'teacher.reject', description: `rejected teacher registration for ${teacher?.full_name ?? 'a teacher'}` })
 }
 
 export async function deactivateStudentAction(studentId: string) {

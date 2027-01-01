@@ -3,8 +3,60 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { sendPasswordResetEmail } from '@/lib/email/templates'
 import { MAX_LOGIN_ATTEMPTS, LOCKOUT_WINDOW_MINUTES } from '@/lib/loginLockout'
+import { readAuthEmailError } from '@/lib/authErrors'
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL!
+
+// Public (no session yet) — a teacher filling out /register. Creates the
+// account straight away so they set their own password here rather than via
+// an admin-sent invite link, but inserts it as unapproved: middleware routes
+// them to /pending-approval instead of /teacher until an admin runs
+// approveTeacherAction, which is also where the required id_number gets set.
+export async function registerTeacherAction(payload: {
+  firstName: string
+  lastName: string
+  email: string
+  password: string
+}): Promise<{ error: string } | { error?: undefined }> {
+  const firstName = payload.firstName.trim()
+  const lastName = payload.lastName.trim()
+  const fullName = `${firstName} ${lastName}`.trim()
+  const email = payload.email.trim().toLowerCase()
+  const password = payload.password
+
+  if (!firstName || !lastName) return { error: 'First and last name are required.' }
+  if (password.length < 8) return { error: 'Password must be at least 8 characters.' }
+
+  const admin = createAdminClient()
+
+  const { data: userData, error: createError } = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: { role: 'teacher', full_name: fullName },
+  })
+  if (createError) return { error: readAuthEmailError(createError) }
+
+  const userId = userData.user.id
+
+  const { error: teacherError } = await admin
+    .from('teachers')
+    .insert({ id: userId, full_name: fullName, first_name: firstName, last_name: lastName, is_approved: false })
+  if (teacherError) {
+    await admin.auth.admin.deleteUser(userId)
+    return { error: teacherError.message }
+  }
+
+  await admin.from('audit_logs').insert({
+    actor_id: userId,
+    actor_name: fullName,
+    actor_role: 'teacher',
+    action: 'teacher.register',
+    description: `${fullName} self-registered, pending admin approval`,
+  })
+
+  return {}
+}
 
 export async function requestPasswordResetAction(email: string) {
   const admin = createAdminClient()

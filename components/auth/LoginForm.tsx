@@ -131,7 +131,10 @@ export default function LoginForm({ systemName, logoUrl }: Props) {
           </div>
 
           <p className="text-center text-xs text-muted-foreground">
-            Accounts are created by admin.
+            Student and admin accounts are created by admin.{' '}
+            <Link href="/register" className="font-medium text-[#FFA93C] hover:underline">
+              Teachers can register here.
+            </Link>
           </p>
         </form>
       </CardContent>
