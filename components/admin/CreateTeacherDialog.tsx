@@ -18,13 +18,16 @@ import { Plus } from 'lucide-react'
 import { createTeacherAction } from '@/app/actions/admin'
 import { isValidTeacherId, TEACHER_ID_HINT, TEACHER_ID_LENGTH } from '@/lib/idNumberPolicy'
 
-export default function CreateTeacherDialog() {
+interface School { id: string; name: string }
+
+export default function CreateTeacherDialog({ schools = [] }: { schools?: School[] }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
   const [idNumber, setIdNumber] = useState('')
+  const [schoolId, setSchoolId] = useState('')
   const [loading, setLoading] = useState(false)
 
   async function handleCreate(e: React.FormEvent) {
@@ -35,13 +38,13 @@ export default function CreateTeacherDialog() {
     }
     setLoading(true)
     try {
-      const result = await createTeacherAction({ firstName, lastName, email, idNumber })
+      const result = await createTeacherAction({ firstName, lastName, email, idNumber, schoolId: schoolId || null })
       if (result.error) {
         toast.error(result.error)
         return
       }
       toast.success(`Invite sent to ${email}`)
-      setFirstName(''); setLastName(''); setEmail(''); setIdNumber(''); setOpen(false)
+      setFirstName(''); setLastName(''); setEmail(''); setIdNumber(''); setSchoolId(''); setOpen(false)
       router.refresh()
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Failed to create teacher account')
@@ -86,6 +89,20 @@ export default function CreateTeacherDialog() {
           <div className="space-y-1">
             <Label htmlFor="email">Gmail</Label>
             <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="school">School</Label>
+            <select
+              id="school"
+              value={schoolId}
+              onChange={(e) => setSchoolId(e.target.value)}
+              className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+            >
+              <option value="">Unassigned</option>
+              {schools.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
           </div>
           <DialogFooter>
             <Button type="submit" disabled={loading} className="bg-[var(--brand-secondary)] hover:bg-[var(--brand-secondary-hover)]">

@@ -13,6 +13,7 @@ interface Teacher {
   idNumber: string | null
   isActive: boolean
   sectionCount: number
+  schoolName: string | null
 }
 
 const STATUS_FILTERS = ['all', 'active', 'deactivated'] as const
@@ -28,7 +29,7 @@ export default function FacultySearchList({ teachers }: { teachers: Teacher[] })
       if (status === 'active' && !t.isActive) return false
       if (status === 'deactivated' && t.isActive) return false
       if (!q) return true
-      return t.full_name.toLowerCase().includes(q) || t.idNumber?.toLowerCase().includes(q)
+      return t.full_name.toLowerCase().includes(q) || t.idNumber?.toLowerCase().includes(q) || t.schoolName?.toLowerCase().includes(q)
     })
   }, [teachers, query, status])
 
@@ -83,6 +84,7 @@ export default function FacultySearchList({ teachers }: { teachers: Teacher[] })
                 <p className="text-sm text-muted-foreground">
                   {teacher.sectionCount} sections
                   {teacher.idNumber && <> · ID: {teacher.idNumber}</>}
+                  {teacher.schoolName && <> · {teacher.schoolName}</>}
                 </p>
               </div>
             </div>

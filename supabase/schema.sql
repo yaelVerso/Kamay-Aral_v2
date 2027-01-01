@@ -17,6 +17,29 @@ as $$
 $$;
 
 -- ============================================================
+-- SCHOOLS
+-- A simple label/filter for grouping teachers — not an isolation
+-- boundary. Admins still see and manage every school's teachers;
+-- this only lets faculty be tagged and filtered by school. Students
+-- don't reference this at all.
+-- ============================================================
+create table public.schools (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table public.schools enable row level security;
+
+create unique index schools_name_key on public.schools (lower(name)) where is_active;
+
+create policy "Schools: admin owns" on public.schools
+  for all using (public.is_admin());
+
+create policy "Schools: everyone reads" on public.schools
+  for select using (true);
+
+-- ============================================================
 -- TEACHERS
 -- Uses Supabase Auth (auth.users) for credentials.
 -- One auth.user = one teacher profile.
@@ -30,6 +53,8 @@ create table public.teachers (
   -- pre-existing rows aren't broken by this addition; also used as an
   -- alternate login identifier (see resolveLoginEmail in app/actions/auth.ts).
   id_number text,
+  -- Nullable: a teacher doesn't have to be tagged to a school.
+  school_id uuid references public.schools(id) on delete set null,
   -- Deactivation (not deletion) is the only way to remove access from the
   -- app UI — see deactivateTeacherAction/reactivateTeacherAction, which also
   -- ban/unban the auth.users row so a deactivated account can't sign in at

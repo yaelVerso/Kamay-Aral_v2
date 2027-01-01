@@ -38,6 +38,7 @@ export async function createTeacherAction(payload: {
   lastName: string
   email: string
   idNumber: string
+  schoolId?: string | null
 }): Promise<{ error: string } | { error?: undefined }> {
   await requireAdmin()
 
@@ -46,6 +47,7 @@ export async function createTeacherAction(payload: {
   const fullName = `${firstName} ${lastName}`.trim()
   const idNumber = payload.idNumber.trim()
   const email = payload.email.trim().toLowerCase()
+  const schoolId = payload.schoolId || null
 
   if (!isValidTeacherId(idNumber)) return { error: TEACHER_ID_HINT }
 
@@ -62,7 +64,7 @@ export async function createTeacherAction(payload: {
 
   const { error: teacherError } = await admin
     .from('teachers')
-    .insert({ id: userId, full_name: fullName, first_name: firstName, last_name: lastName, id_number: idNumber })
+    .insert({ id: userId, full_name: fullName, first_name: firstName, last_name: lastName, id_number: idNumber, school_id: schoolId })
   if (teacherError) {
     await admin.auth.admin.deleteUser(userId)
     if (teacherError.code === '23505') return { error: 'That ID number is already in use.' }
@@ -233,6 +235,7 @@ export async function updateTeacherAction(payload: {
   lastName: string
   idNumber: string
   email: string
+  schoolId?: string | null
 }): Promise<{ error: string } | { error?: undefined }> {
   await requireAdmin()
   const admin = createAdminClient()
@@ -242,6 +245,7 @@ export async function updateTeacherAction(payload: {
   const fullName = `${firstName} ${lastName}`.trim()
   const idNumber = payload.idNumber.trim()
   const email = payload.email.trim().toLowerCase()
+  const schoolId = payload.schoolId || null
 
   if (!isValidTeacherId(idNumber)) return { error: TEACHER_ID_HINT }
 
@@ -253,7 +257,7 @@ export async function updateTeacherAction(payload: {
 
   const { error } = await admin
     .from('teachers')
-    .update({ full_name: fullName, first_name: firstName, last_name: lastName, id_number: idNumber })
+    .update({ full_name: fullName, first_name: firstName, last_name: lastName, id_number: idNumber, school_id: schoolId })
     .eq('id', payload.teacherId)
   if (error) {
     if (error.code === '23505') return { error: 'That ID number is already in use.' }

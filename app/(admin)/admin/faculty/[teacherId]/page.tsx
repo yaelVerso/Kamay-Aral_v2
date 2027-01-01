@@ -18,7 +18,7 @@ export default async function AdminTeacherProfilePage({ params }: Props) {
 
   const { data: teacher } = await supabase
     .from('teachers')
-    .select('id, full_name, first_name, last_name, id_number, is_active')
+    .select('id, full_name, first_name, last_name, id_number, school_id, is_active')
     .eq('id', teacherId)
     .single()
   if (!teacher) notFound()
@@ -27,6 +27,10 @@ export default async function AdminTeacherProfilePage({ params }: Props) {
   const admin = createAdminClient()
   const { data: authUser } = await admin.auth.admin.getUserById(teacherId)
   const teacherEmail = authUser.user?.email ?? ''
+
+  const { data: schools } = await supabase.from('schools').select('id, name, is_active').order('name')
+  const schoolList = (schools ?? []).map((s) => ({ id: s.id, name: s.name, isActive: s.is_active }))
+  const teacherSchoolName = teacher.school_id ? schoolList.find((s) => s.id === teacher.school_id)?.name ?? null : null
 
   const { data: sections } = await supabase
     .from('sections')
@@ -64,6 +68,8 @@ export default async function AdminTeacherProfilePage({ params }: Props) {
             lastName={teacher.last_name ?? ''}
             email={teacherEmail}
             idNumber={teacher.id_number ?? ''}
+            schoolId={teacher.school_id}
+            schools={schoolList}
           />
           <ResendInviteButton id={teacher.id} resendAction={resendTeacherInviteAction} />
           <AccountStatusToggle
@@ -87,6 +93,10 @@ export default async function AdminTeacherProfilePage({ params }: Props) {
           <div>
             <p className="text-xs text-muted-foreground">Email</p>
             <p className="text-sm font-medium">{teacherEmail || '—'}</p>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground">School</p>
+            <p className="text-sm font-medium">{teacherSchoolName ?? '—'}</p>
           </div>
         </div>
       </div>

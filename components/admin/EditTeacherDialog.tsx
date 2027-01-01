@@ -18,21 +18,26 @@ import { Pencil } from 'lucide-react'
 import { updateTeacherAction } from '@/app/actions/admin'
 import { isValidTeacherId, TEACHER_ID_HINT, TEACHER_ID_LENGTH } from '@/lib/idNumberPolicy'
 
+interface School { id: string; name: string }
+
 interface Props {
   teacherId: string
   firstName: string
   lastName: string
   email: string
   idNumber: string
+  schoolId?: string | null
+  schools?: School[]
 }
 
-export default function EditTeacherDialog({ teacherId, firstName: initialFirst, lastName: initialLast, email: initialEmail, idNumber: initialIdNumber }: Props) {
+export default function EditTeacherDialog({ teacherId, firstName: initialFirst, lastName: initialLast, email: initialEmail, idNumber: initialIdNumber, schoolId: initialSchoolId, schools = [] }: Props) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [firstName, setFirstName] = useState(initialFirst)
   const [lastName, setLastName] = useState(initialLast)
   const [email, setEmail] = useState(initialEmail)
   const [idNumber, setIdNumber] = useState(initialIdNumber)
+  const [schoolId, setSchoolId] = useState(initialSchoolId ?? '')
   const [loading, setLoading] = useState(false)
 
   async function handleSave(e: React.FormEvent) {
@@ -43,7 +48,7 @@ export default function EditTeacherDialog({ teacherId, firstName: initialFirst, 
     }
     setLoading(true)
     try {
-      const result = await updateTeacherAction({ teacherId, firstName, lastName, email, idNumber })
+      const result = await updateTeacherAction({ teacherId, firstName, lastName, email, idNumber, schoolId: schoolId || null })
       if (result.error) {
         toast.error(result.error)
         return
@@ -92,6 +97,20 @@ export default function EditTeacherDialog({ teacherId, firstName: initialFirst, 
           <div className="space-y-1">
             <Label htmlFor="edit-teacher-email">Email</Label>
             <Input id="edit-teacher-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="edit-teacher-school">School</Label>
+            <select
+              id="edit-teacher-school"
+              value={schoolId}
+              onChange={(e) => setSchoolId(e.target.value)}
+              className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+            >
+              <option value="">Unassigned</option>
+              {schools.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
           </div>
           <DialogFooter>
             <Button type="submit" disabled={loading} className="bg-[var(--brand-secondary)] hover:bg-[var(--brand-secondary-hover)]">

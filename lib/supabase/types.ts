@@ -3,10 +3,16 @@
 export type Database = {
   public: {
     Tables: {
+      schools: {
+        Row: { id: string; name: string; is_active: boolean; created_at: string }
+        Insert: { id?: string; name: string; is_active?: boolean; created_at?: string }
+        Update: { id?: string; name?: string; is_active?: boolean; created_at?: string }
+        Relationships: []
+      }
       teachers: {
-        Row: { id: string; full_name: string; first_name: string | null; last_name: string | null; id_number: string | null; is_active: boolean; created_at: string }
-        Insert: { id: string; full_name: string; first_name?: string | null; last_name?: string | null; id_number?: string | null; is_active?: boolean; created_at?: string }
-        Update: { id?: string; full_name?: string; first_name?: string | null; last_name?: string | null; id_number?: string | null; is_active?: boolean; created_at?: string }
+        Row: { id: string; full_name: string; first_name: string | null; last_name: string | null; id_number: string | null; school_id: string | null; is_active: boolean; created_at: string }
+        Insert: { id: string; full_name: string; first_name?: string | null; last_name?: string | null; id_number?: string | null; school_id?: string | null; is_active?: boolean; created_at?: string }
+        Update: { id?: string; full_name?: string; first_name?: string | null; last_name?: string | null; id_number?: string | null; school_id?: string | null; is_active?: boolean; created_at?: string }
         Relationships: []
       }
       sections: {
