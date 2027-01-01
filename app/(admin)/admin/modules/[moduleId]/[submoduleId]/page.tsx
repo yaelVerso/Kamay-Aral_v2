@@ -3,15 +3,12 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { ChevronLeft } from 'lucide-react'
 import AdminSignDialog from '@/components/admin/AdminSignDialog'
-import DeleteAdminSignButton from '@/components/admin/DeleteAdminSignButton'
 import DeleteAdminSubmoduleButton from '@/components/admin/DeleteAdminSubmoduleButton'
 import ArchiveAdminSubmoduleButton from '@/components/admin/ArchiveAdminSubmoduleButton'
-import ArchiveAdminSignButton from '@/components/admin/ArchiveAdminSignButton'
 import AdminSignsCsvImportDialog from '@/components/admin/AdminSignsCsvImportDialog'
 import AdminSignsCsvExportButton from '@/components/admin/AdminSignsCsvExportButton'
-import AdminSignVideoVariationsDialog from '@/components/admin/AdminSignVideoVariationsDialog'
+import AdminSignsList from '@/components/admin/AdminSignsList'
 import { Badge } from '@/components/ui/badge'
-import { parseVideoUrl } from '@/lib/videoEmbed'
 
 interface Props { params: Promise<{ moduleId: string; submoduleId: string }> }
 
@@ -73,45 +70,7 @@ export default async function AdminSubmoduleDetailPage({ params }: Props) {
         <AdminSignsCsvExportButton signs={signs ?? []} submoduleTitle={submodule.title} />
       </div>
 
-      <div className="space-y-2">
-        {signs?.map((sign) => {
-          const parsed = parseVideoUrl(sign.video_url)
-          return (
-            <div key={sign.id} className={`flex items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-sm ${sign.is_active ? '' : 'opacity-60'}`}>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="font-semibold">{sign.label}</p>
-                  {sign.label_fil && <span className="text-sm text-muted-foreground">({sign.label_fil})</span>}
-                  {!sign.is_active && <Badge variant="secondary">Archived</Badge>}
-                </div>
-                {sign.description && <p className="text-sm text-muted-foreground truncate">{sign.description}</p>}
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  {parsed.source === 'unknown' ? (
-                    <span className="text-amber-600">⚠ Video link not recognized (use a YouTube link)</span>
-                  ) : (
-                    <>Video: YouTube</>
-                  )}
-                  {sign.accepted_answers?.length > 0 && ` · Accepted answers: ${sign.accepted_answers.join(', ')}`}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <AdminSignVideoVariationsDialog
-                  signId={sign.id}
-                  signLabel={sign.label}
-                  nextOrder={variationsFor(sign.id).length}
-                  variations={variationsFor(sign.id)}
-                />
-                <AdminSignDialog submoduleId={submoduleId} nextOrder={signs.length} editingSign={sign} />
-                <ArchiveAdminSignButton signId={sign.id} signLabel={sign.label} isActive={sign.is_active} />
-                <DeleteAdminSignButton signId={sign.id} signLabel={sign.label} />
-              </div>
-            </div>
-          )
-        })}
-        {(!signs || signs.length === 0) && (
-          <p className="text-center text-muted-foreground py-6">No signs yet. Add one above.</p>
-        )}
-      </div>
+      <AdminSignsList submoduleId={submoduleId} signs={signs ?? []} variationsFor={variationsFor} />
     </div>
   )
 }

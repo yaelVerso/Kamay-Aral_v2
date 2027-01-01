@@ -10,7 +10,7 @@ export default async function AdminModulesPage() {
   const { data: modules } = await supabase
     .from('admin_modules')
     .select('id, title, description, icon, color, is_active, created_at')
-    .order('created_at')
+    .order('order')
 
   const moduleIds = modules?.map((m) => m.id) ?? []
   const { data: submoduleCounts } = moduleIds.length > 0

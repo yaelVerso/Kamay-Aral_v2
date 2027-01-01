@@ -1,9 +1,9 @@
 import { createClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { ChevronLeft, ListChecks } from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
 import CreateAdminSubmoduleForm from '@/components/admin/CreateAdminSubmoduleForm'
-import EditAdminSubmoduleDialog from '@/components/admin/EditAdminSubmoduleDialog'
+import AdminSubmodulesList from '@/components/admin/AdminSubmodulesList'
 import DeleteAdminModuleButton from '@/components/admin/DeleteAdminModuleButton'
 import ArchiveAdminModuleButton from '@/components/admin/ArchiveAdminModuleButton'
 import AdminModuleContentCsvImportDialog from '@/components/admin/AdminModuleContentCsvImportDialog'
@@ -65,35 +65,16 @@ export default async function AdminModuleDetailPage({ params }: Props) {
           <AdminModuleContentCsvImportDialog moduleId={mod.id} />
           <AdminModuleContentCsvExportButton moduleId={mod.id} moduleTitle={mod.title} />
         </div>
-        <div className="space-y-2">
-          {submodules?.map((sm) => (
-            <Link
-              key={sm.id}
-              href={`/admin/modules/${mod.id}/${sm.id}`}
-              className={`flex items-center justify-between rounded-xl border bg-card p-4 shadow-sm hover:shadow-md transition-shadow ${sm.is_active ? '' : 'opacity-60'}`}
-            >
-              <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-muted">
-                  <ListChecks className="h-4 w-4 text-muted-foreground" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="font-medium">{sm.title}</p>
-                    {!sm.is_active && <Badge variant="secondary">Archived</Badge>}
-                  </div>
-                  <p className="text-sm text-muted-foreground">{signCount(sm.id)} sign{signCount(sm.id) === 1 ? '' : 's'}</p>
-                </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <EditAdminSubmoduleDialog submoduleId={sm.id} initialTitle={sm.title} initialShortTitle={sm.short_title} />
-                <span className="text-muted-foreground ml-1">›</span>
-              </div>
-            </Link>
-          ))}
-          {(!submodules || submodules.length === 0) && (
-            <p className="text-center text-muted-foreground py-6">No sub-modules yet. Create one above.</p>
-          )}
-        </div>
+        <AdminSubmodulesList
+          moduleId={mod.id}
+          submodules={(submodules ?? []).map((sm) => ({
+            id: sm.id,
+            title: sm.title,
+            short_title: sm.short_title,
+            is_active: sm.is_active,
+            signCount: signCount(sm.id),
+          }))}
+        />
       </div>
     </div>
   )
