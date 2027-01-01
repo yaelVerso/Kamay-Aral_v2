@@ -13,7 +13,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
-import { Building2, Plus, Archive, ArchiveRestore } from 'lucide-react'
+import { Building2, Plus, Pencil, Archive, ArchiveRestore } from 'lucide-react'
 import { recordAuditLog } from '@/app/actions/audit'
 
 interface School {
@@ -125,22 +125,32 @@ export default function ManageSchoolsDialog({ schools }: { schools: School[] }) 
                   className="h-8"
                 />
               ) : (
-                <button
-                  className={`text-left text-sm truncate ${school.isActive ? '' : 'text-muted-foreground line-through'}`}
-                  onClick={() => { setRenamingId(school.id); setRenameValue(school.name) }}
-                >
+                <span className={`text-left text-sm truncate ${school.isActive ? '' : 'text-muted-foreground line-through'}`}>
                   {school.name}
-                </button>
+                </span>
               )}
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                disabled={loading}
-                onClick={() => handleToggleActive(school)}
-                aria-label={school.isActive ? 'Archive school' : 'Restore school'}
-              >
-                {school.isActive ? <Archive className="h-3.5 w-3.5" /> : <ArchiveRestore className="h-3.5 w-3.5" />}
-              </Button>
+              {renamingId !== school.id && (
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    disabled={loading}
+                    onClick={() => { setRenamingId(school.id); setRenameValue(school.name) }}
+                    aria-label="Edit school name"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    disabled={loading}
+                    onClick={() => handleToggleActive(school)}
+                    aria-label={school.isActive ? 'Archive school' : 'Restore school'}
+                  >
+                    {school.isActive ? <Archive className="h-3.5 w-3.5" /> : <ArchiveRestore className="h-3.5 w-3.5" />}
+                  </Button>
+                </div>
+              )}
             </div>
           ))}
           {schools.length === 0 && (
