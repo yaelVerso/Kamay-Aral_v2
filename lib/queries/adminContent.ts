@@ -77,7 +77,8 @@ async function getVariationsBySignId(supabase: SupabaseServerClient, signIds: st
 
 /** The current user's teacher, if they're a student — null for a teacher/admin viewer, or an unassigned student. */
 export async function getTeacherIdForStudent(supabase: SupabaseServerClient, studentId: string): Promise<string | null> {
-  const { data: student } = await supabase.from('students').select('section_id').eq('id', studentId).maybeSingle()
+  const { data: student } = await supabase.from('students').select('teacher_id, section_id').eq('id', studentId).maybeSingle()
+  if (student?.teacher_id) return student.teacher_id
   if (!student?.section_id) return null
   const { data: section } = await supabase.from('sections').select('teacher_id').eq('id', student.section_id).maybeSingle()
   return section?.teacher_id ?? null

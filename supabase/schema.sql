@@ -233,9 +233,9 @@ returns uuid
 language sql stable security definer
 set search_path = public
 as $$
-  select sec.teacher_id
+  select coalesce(s.teacher_id, sec.teacher_id)
   from public.students s
-  join public.sections sec on sec.id = s.section_id
+  left join public.sections sec on sec.id = s.section_id
   where s.id = auth.uid();
 $$;
 
