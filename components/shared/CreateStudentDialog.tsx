@@ -30,9 +30,11 @@ interface Props {
   sectionId?: string
   triggerLabel?: string
   teachers?: TeacherOption[]
+  /** Hide the "Direct Teacher" picker — used on a teacher's own "My Students" page, where the student is always assigned to themself. */
+  allowTeacherPicker?: boolean
 }
 
-export default function CreateStudentDialog({ sectionId, triggerLabel = 'Create Student Account', teachers = [] }: Props) {
+export default function CreateStudentDialog({ sectionId, triggerLabel = 'Create Student Account', teachers = [], allowTeacherPicker = true }: Props) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [firstName, setFirstName] = useState('')
@@ -60,7 +62,7 @@ export default function CreateStudentDialog({ sectionId, triggerLabel = 'Create 
         email,
         idNumber,
         sectionId,
-        teacherId: sectionId ? undefined : (teacherId || null),
+        teacherId: sectionId || !allowTeacherPicker ? undefined : (teacherId || null),
         gradeLevel: sectionId ? undefined : gradeLevelNum,
       })
       if (result.error) {
@@ -130,22 +132,24 @@ export default function CreateStudentDialog({ sectionId, triggerLabel = 'Create 
                   ))}
                 </select>
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="create-direct-teacher">Direct Teacher</Label>
-                <select
-                  id="create-direct-teacher"
-                  value={teacherId}
-                  onChange={(e) => setTeacherId(e.target.value)}
-                  disabled={!gradeLevel}
-                  className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm disabled:opacity-50"
-                >
-                  <option value="">None</option>
-                  {eligibleTeachers.map((t) => (
-                    <option key={t.id} value={t.id}>{t.name}{t.schoolName ? ` — ${t.schoolName}` : ''}</option>
-                  ))}
-                </select>
-                {!gradeLevel && <p className="text-xs text-muted-foreground">Set a grade level first — only teachers who already teach that grade (or have none yet) are shown.</p>}
-              </div>
+              {allowTeacherPicker && (
+                <div className="space-y-1">
+                  <Label htmlFor="create-direct-teacher">Direct Teacher</Label>
+                  <select
+                    id="create-direct-teacher"
+                    value={teacherId}
+                    onChange={(e) => setTeacherId(e.target.value)}
+                    disabled={!gradeLevel}
+                    className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm disabled:opacity-50"
+                  >
+                    <option value="">None</option>
+                    {eligibleTeachers.map((t) => (
+                      <option key={t.id} value={t.id}>{t.name}{t.schoolName ? ` — ${t.schoolName}` : ''}</option>
+                    ))}
+                  </select>
+                  {!gradeLevel && <p className="text-xs text-muted-foreground">Set a grade level first — only teachers who already teach that grade (or have none yet) are shown.</p>}
+                </div>
+              )}
             </>
           )}
           <DialogFooter>

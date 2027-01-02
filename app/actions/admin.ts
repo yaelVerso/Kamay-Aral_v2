@@ -89,11 +89,11 @@ export async function createStudentAction(payload: {
   if (!user) return { error: 'Not authenticated' }
 
   const isAdmin = user.user_metadata?.role === 'admin'
-  if (payload.teacherId && !isAdmin) return { error: 'Not authorized' }
-  if (payload.teacherId && payload.gradeLevel) {
-    const conflict = await findConflictingTeacherGrade(supabase, payload.teacherId, payload.gradeLevel)
-    if (conflict !== null) return { error: `This teacher already has Grade ${conflict} students assigned — one teacher handles one grade at a time.` }
-  }
+  const isTeacher = user.user_metadata?.role === 'teacher'
+  // A non-admin can never hand a student to someone else — only to themselves.
+  if (payload.teacherId && !isAdmin && payload.teacherId !== user.id) return { error: 'Not authorized' }
+
+  let teacherId = payload.teacherId ?? null
 
   if (payload.sectionId) {
     const { data: section } = await supabase
@@ -104,7 +104,15 @@ export async function createStudentAction(payload: {
       .single()
     if (!section && !isAdmin) return { error: 'Section not found or access denied' }
   } else if (!isAdmin) {
-    return { error: 'Not authorized' }
+    // No section — a teacher creating a student here is always creating one
+    // for themself directly (the "My Students" flow), never for another teacher.
+    if (!isTeacher) return { error: 'Not authorized' }
+    teacherId = user.id
+  }
+
+  if (teacherId && payload.gradeLevel) {
+    const conflict = await findConflictingTeacherGrade(supabase, teacherId, payload.gradeLevel)
+    if (conflict !== null) return { error: `This teacher already has Grade ${conflict} students assigned — one teacher handles one grade at a time.` }
   }
 
   const firstName = payload.firstName.trim()
@@ -129,7 +137,7 @@ export async function createStudentAction(payload: {
   const { error: studentError } = await admin.from('students').insert({
     id: userId,
     section_id: payload.sectionId ?? null,
-    teacher_id: payload.teacherId ?? null,
+    teacher_id: teacherId,
     grade_level: payload.gradeLevel ?? null,
     full_name: fullName,
     first_name: firstName,
@@ -562,5 +570,93 @@ export async function addExistingStudentToSectionAction(payload: { studentId: st
     description: `added ${target?.full_name ?? 'a student'} to section ${section?.name ?? 'unknown'}`,
     sectionId: payload.sectionId,
     sectionName: section?.name,
+  })
+}
+
+// Flat, section-less equivalent of addExistingStudentToSectionAction — always
+// assigns to the calling teacher themself, never to another teacher.
+export async function addExistingStudentToTeacherAction(studentId: string) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('Not authenticated')
+  if (user.user_metadata?.role !== 'teacher') throw new Error('Not authorized')
+
+  const { data: target } = await supabase
+    .from('students')
+    .select('full_name, section_id, teacher_id, grade_level, is_active')
+    .eq('id', studentId)
+    .single()
+  if (target?.section_id || target?.teacher_id) throw new Error('Student is already assigned')
+  if (target && !target.is_active) throw new Error('Cannot add a deactivated student')
+
+  if (target?.grade_level) {
+    const conflict = await findConflictingTeacherGrade(supabase, user.id, target.grade_level, studentId)
+    if (conflict !== null) throw new Error(`You already have Grade ${conflict} students assigned — one teacher handles one grade at a time.`)
+  }
+
+  const { error } = await supabase.from('students').update({ teacher_id: user.id }).eq('id', studentId)
+  if (error) throw new Error(error.message)
+
+  await recordAuditLog({
+    action: 'student.add_direct',
+    description: `added ${target?.full_name ?? 'a student'} directly to my students`,
+  })
+}
+
+// Clears a direct teacher assignment. Guarded against section-based
+// students, whose teacher_id mirrors their section's teacher (see the
+// backfill migration) — unassigning those here would silently break sign
+// override resolution for a student who is still actually in a section.
+export async function removeStudentFromTeacherAction(studentId: string) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('Not authenticated')
+
+  const isAdmin = user.user_metadata?.role === 'admin'
+  const client = isAdmin ? createAdminClient() : supabase
+
+  const { data: target } = await client
+    .from('students')
+    .select('full_name, section_id, teacher_id')
+    .eq('id', studentId)
+    .single()
+  if (!target || target.section_id) throw new Error('Student is assigned via a section — remove them from the section instead')
+  if (!isAdmin && target.teacher_id !== user.id) throw new Error('Not authorized')
+
+  const { error } = await client.from('students').update({ teacher_id: null }).eq('id', studentId)
+  if (error) throw new Error(error.message)
+
+  await recordAuditLog({
+    action: 'student.remove_direct',
+    description: `removed ${target.full_name} from my students`,
+  })
+}
+
+// Lets a teacher set the grade level on their own directly-assigned
+// students — previously only admins could do this (via EditStudentDialog).
+export async function setOwnStudentGradeLevelAction(payload: { studentId: string; gradeLevel: number | null }) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('Not authenticated')
+  if (user.user_metadata?.role !== 'teacher') throw new Error('Not authorized')
+
+  const { data: target } = await supabase
+    .from('students')
+    .select('full_name, section_id, teacher_id')
+    .eq('id', payload.studentId)
+    .single()
+  if (!target || target.section_id || target.teacher_id !== user.id) throw new Error('Not authorized')
+
+  if (payload.gradeLevel) {
+    const conflict = await findConflictingTeacherGrade(supabase, user.id, payload.gradeLevel, payload.studentId)
+    if (conflict !== null) throw new Error(`You already have Grade ${conflict} students assigned — one teacher handles one grade at a time.`)
+  }
+
+  const { error } = await supabase.from('students').update({ grade_level: payload.gradeLevel }).eq('id', payload.studentId)
+  if (error) throw new Error(error.message)
+
+  await recordAuditLog({
+    action: 'student.set_grade_level',
+    description: `set grade level for ${target.full_name}`,
   })
 }

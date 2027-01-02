@@ -183,12 +183,14 @@ create policy "Teachers: view unassigned students" on public.students
   );
 
 -- Teachers can claim a fully-unassigned student (no section AND no direct
--- teacher_id) into one of their own sections. Separate from "Teachers:
--- manage students" because that policy's USING clause only matches rows
--- already belonging to the teacher — an unclaimed row never matches it, so
--- without this, the UPDATE in addExistingStudentToSectionAction silently
--- affects zero rows under RLS instead of erroring, making it look like it
--- "succeeded".
+-- teacher_id) into one of their own sections, OR directly via teacher_id
+-- (the "My Students" flat path, addExistingStudentToTeacherAction). Separate
+-- from "Teachers: manage students" because that policy's USING clause only
+-- matches rows already belonging to the teacher — an unclaimed row never
+-- matches it, so without this, the UPDATE in
+-- addExistingStudentToSectionAction/addExistingStudentToTeacherAction
+-- silently affects zero rows under RLS instead of erroring, making it look
+-- like it "succeeded".
 create policy "Teachers: claim unassigned students" on public.students
   for update using (
     section_id is null
@@ -199,6 +201,7 @@ create policy "Teachers: claim unassigned students" on public.students
     section_id in (
       select id from public.sections where teacher_id = auth.uid()
     )
+    or teacher_id = auth.uid()
   );
 
 -- Admin: full access
@@ -296,9 +299,13 @@ create table public.quiz_settings (
   updated_at timestamptz not null default now(),
   unique (section_id, submodule_id)
 );
+-- Plain (non-partial) unique index, not "where teacher_id is not null" —
+-- Postgres never treats two NULLs as equal for uniqueness, so old
+-- section-scoped rows (teacher_id null) still can't collide with each
+-- other here, and this stays a valid ON CONFLICT target, which a partial
+-- index is not (the upsert's onConflict can't express the index predicate).
 create unique index quiz_settings_teacher_submodule_uniq
-  on public.quiz_settings (teacher_id, submodule_id)
-  where teacher_id is not null;
+  on public.quiz_settings (teacher_id, submodule_id);
 alter table public.quiz_settings enable row level security;
 
 create policy "QuizSettings: teacher manages" on public.quiz_settings

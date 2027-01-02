@@ -148,6 +148,37 @@ export async function getCustomModulesForSection(supabase: SupabaseServerClient,
 }
 
 /**
+ * The custom modules a teacher has flagged visible to all of their own
+ * directly-assigned students (assigned_to_own_students) — the flat
+ * equivalent of getCustomModulesForSection, for the "My Students" page.
+ */
+export async function getCustomModulesForTeacherDirect(supabase: SupabaseServerClient, teacherId: string): Promise<CustomModuleSummary[]> {
+  const { data: modules } = await supabase
+    .from('custom_modules')
+    .select('id, title, icon')
+    .eq('teacher_id', teacherId)
+    .eq('assigned_to_own_students', true)
+    .order('order')
+  const moduleIds = (modules ?? []).map((m) => m.id)
+  if (moduleIds.length === 0) return []
+
+  const { data: submodules } = await supabase
+    .from('custom_submodules')
+    .select('id, module_id, title')
+    .in('module_id', moduleIds)
+    .order('order')
+
+  return (modules ?? []).map((mod) => ({
+    id: mod.id,
+    title: mod.title,
+    icon: mod.icon,
+    subModules: (submodules ?? [])
+      .filter((sm) => sm.module_id === mod.id)
+      .map((sm) => ({ id: sm.id, title: sm.title })),
+  }))
+}
+
+/**
  * Every custom module visible to the current user, each with its full
  * sub-module/sign tree — used by the "Class" tab's module list.
  */

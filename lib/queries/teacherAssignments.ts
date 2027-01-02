@@ -77,3 +77,21 @@ export async function findConflictingTeacherGrade(
   const { data: conflicting } = await query.limit(1)
   return conflicting?.[0]?.grade_level ?? null
 }
+
+export interface DirectStudent {
+  id: string
+  full_name: string
+  grade_level: number | null
+  is_active: boolean
+}
+
+/** A teacher's flat, section-less students — the "My Students" list. */
+export async function getDirectStudentsForTeacher(supabase: SupabaseServerClient, teacherId: string): Promise<DirectStudent[]> {
+  const { data } = await supabase
+    .from('students')
+    .select('id, full_name, grade_level, is_active')
+    .eq('teacher_id', teacherId)
+    .is('section_id', null)
+    .order('full_name')
+  return data ?? []
+}

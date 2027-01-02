@@ -1,7 +1,7 @@
 import type { Module } from '@/content/types'
 import type { createClient } from '@/lib/supabase/server'
 import { getAllAdminModules, getAllAdminModulesWithContent } from '@/lib/queries/adminContent'
-import { getCustomModulesForSection, getCustomModuleTree } from '@/lib/queries/customContent'
+import { getCustomModulesForSection, getCustomModulesForTeacherDirect, getCustomModuleTree } from '@/lib/queries/customContent'
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>
 
@@ -48,5 +48,24 @@ export async function getReportableModulesForSection(supabase: SupabaseServerCli
     custom = trees.filter((m): m is Module => m !== null)
   }
 
+  return [...custom, ...admin]
+}
+
+/** Flat, section-less equivalents of the two functions above, for a teacher's directly-assigned students ("My Students"). */
+export async function getPickableModulesForTeacherDirect(supabase: SupabaseServerClient, teacherId: string): Promise<PickableModule[]> {
+  const [admin, custom] = await Promise.all([
+    getAllAdminModules(supabase),
+    getCustomModulesForTeacherDirect(supabase, teacherId),
+  ])
+  return [...toPickable(custom), ...toPickable(admin)]
+}
+
+export async function getReportableModulesForTeacherDirect(supabase: SupabaseServerClient, teacherId: string): Promise<Module[]> {
+  const [admin, summaries] = await Promise.all([
+    getAllAdminModulesWithContent(supabase),
+    getCustomModulesForTeacherDirect(supabase, teacherId),
+  ])
+  const trees = await Promise.all(summaries.map((s) => getCustomModuleTree(supabase, s.id)))
+  const custom = trees.filter((m): m is Module => m !== null)
   return [...custom, ...admin]
 }

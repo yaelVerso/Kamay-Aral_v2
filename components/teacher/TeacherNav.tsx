@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
-import { LayoutDashboard, Users, BookOpen, Settings, LogOut, Menu, X } from 'lucide-react'
+import { LayoutDashboard, Users, UserCircle, BookOpen, Settings, LogOut, Menu, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
 import { recordAuditLog } from '@/app/actions/audit'
@@ -13,6 +13,7 @@ const navItemClass = 'flex items-center gap-2 rounded-md px-6 py-3 text-sm font-
 
 const links = [
   { href: '/teacher/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/teacher/my-students', label: 'My Students', icon: UserCircle },
   { href: '/teacher/sections', label: 'Section Management', icon: Users },
   { href: '/teacher/modules', label: 'Modules Management', icon: BookOpen },
 ]
