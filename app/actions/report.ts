@@ -6,6 +6,7 @@ import { getStudentProgress } from '@/lib/queries/student-progress'
 import { buildTopicReportData, buildClassReportData, buildStudentProgressReportData, buildClassProgressReportData, type TopicReportData, type StudentProgressReportData, type ClassProgressReportData } from '@/lib/queries/report'
 import { getReportableModulesForSection, getReportableModulesForTeacherDirect } from '@/lib/queries/reportModules'
 import { getDirectStudentsForTeacher } from '@/lib/queries/teacherAssignments'
+import { getAllAdminModules, matchesGrade } from '@/lib/queries/adminContent'
 import { generateStudentReport } from '@/lib/ai/studentReport'
 import { generateClassReport } from '@/lib/ai/classReport'
 
@@ -14,6 +15,19 @@ function resolveModules(moduleIds: string[] | undefined, allModules: Module[]): 
   if (!moduleIds || moduleIds.length === 0) return allModules
   const idSet = new Set(moduleIds)
   return allModules.filter((mod) => idSet.has(mod.id))
+}
+
+/**
+ * Narrows an already-resolved module list down to what one particular
+ * student's own grade can see — needed when a single `modules` list (built
+ * once, unfiltered, for a class spanning several grades) is reused per
+ * student. Custom modules have no grade concept and always pass through.
+ */
+function filterModulesForStudentGrade(modules: Module[], adminGradeById: Map<string, number | null>, studentGradeLevel: number | null | undefined): Module[] {
+  return modules.filter((mod) => {
+    const gradeLevel = adminGradeById.get(mod.id)
+    return gradeLevel === undefined || matchesGrade(gradeLevel, studentGradeLevel)
+  })
 }
 
 export async function generateReportAction(studentId: string, moduleIds?: string[]): Promise<string> {
@@ -25,7 +39,7 @@ export async function generateReportAction(studentId: string, moduleIds?: string
 
   const { data: student } = await supabase
     .from('students')
-    .select('section_id, teacher_id')
+    .select('section_id, teacher_id, grade_level')
     .eq('id', studentId)
     .single()
   if (!student) throw new Error('Student not found')
@@ -45,7 +59,7 @@ export async function generateReportAction(studentId: string, moduleIds?: string
 
   const allModules = student.section_id
     ? await getReportableModulesForSection(supabase, student.section_id)
-    : await getReportableModulesForTeacherDirect(supabase, student.teacher_id!)
+    : await getReportableModulesForTeacherDirect(supabase, student.teacher_id!, student.grade_level)
   const modules = resolveModules(moduleIds, allModules)
 
   const { attempts, answers, practiceAnswers } = await getStudentProgress(supabase, studentId)
@@ -67,7 +81,7 @@ export async function generateStudentProgressReportAction(studentId: string, mod
 
   const { data: student } = await supabase
     .from('students')
-    .select('section_id, teacher_id')
+    .select('section_id, teacher_id, grade_level')
     .eq('id', studentId)
     .single()
   if (!student) throw new Error('Student not found')
@@ -87,7 +101,7 @@ export async function generateStudentProgressReportAction(studentId: string, mod
 
   const allModules = student.section_id
     ? await getReportableModulesForSection(supabase, student.section_id)
-    : await getReportableModulesForTeacherDirect(supabase, student.teacher_id!)
+    : await getReportableModulesForTeacherDirect(supabase, student.teacher_id!, student.grade_level)
   const modules = resolveModules(moduleIds, allModules)
 
   const { learnProgress, attempts, practiceAnswers } = await getStudentProgress(supabase, studentId)
@@ -192,13 +206,18 @@ export async function generateMyStudentsProgressReportAction(moduleIds?: string[
   const students = await getDirectStudentsForTeacher(supabase, user.id)
   if (students.length === 0) throw new Error('You have no directly-assigned students yet.')
 
-  const allModules = await getReportableModulesForTeacherDirect(supabase, user.id)
+  const [allModules, adminModules] = await Promise.all([
+    getReportableModulesForTeacherDirect(supabase, user.id),
+    getAllAdminModules(supabase),
+  ])
   const modules = resolveModules(moduleIds, allModules)
+  const adminGradeById = new Map(adminModules.map((m) => [m.id, m.grade_level]))
 
   const perStudent = await Promise.all(
     students.map(async (s) => {
+      const studentModules = filterModulesForStudentGrade(modules, adminGradeById, s.grade_level)
       const { learnProgress, attempts, practiceAnswers } = await getStudentProgress(supabase, s.id)
-      return { studentName: s.full_name, data: buildStudentProgressReportData(modules, learnProgress, attempts, practiceAnswers) }
+      return { studentName: s.full_name, data: buildStudentProgressReportData(studentModules, learnProgress, attempts, practiceAnswers) }
     }),
   )
 
@@ -216,8 +235,12 @@ export async function generateMyStudentsReportAction(moduleIds?: string[]): Prom
     return 'You have no directly-assigned students yet.'
   }
 
-  const allModules = await getReportableModulesForTeacherDirect(supabase, user.id)
+  const [allModules, adminModules] = await Promise.all([
+    getReportableModulesForTeacherDirect(supabase, user.id),
+    getAllAdminModules(supabase),
+  ])
   const modules = resolveModules(moduleIds, allModules)
+  const adminGradeById = new Map(adminModules.map((m) => [m.id, m.grade_level]))
 
   // Students are referred to by a throwaway per-request label, never their real
   // name, in anything sent to Gemini — the label-to-name map below exists only
@@ -226,8 +249,9 @@ export async function generateMyStudentsReportAction(moduleIds?: string[]): Prom
 
   const perStudent: { studentName: string; topics: TopicReportData[] }[] = await Promise.all(
     students.map(async (s, i) => {
+      const studentModules = filterModulesForStudentGrade(modules, adminGradeById, s.grade_level)
       const { attempts, answers, practiceAnswers } = await getStudentProgress(supabase, s.id)
-      return { studentName: `Student ${i + 1}`, topics: buildTopicReportData(modules, attempts, answers, practiceAnswers) }
+      return { studentName: `Student ${i + 1}`, topics: buildTopicReportData(studentModules, attempts, answers, practiceAnswers) }
     }),
   )
 

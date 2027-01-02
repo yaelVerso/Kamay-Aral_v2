@@ -1,3 +1,6 @@
+'use client'
+
+import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Separator } from '@/components/ui/separator'
 import CreateStudentDialog from '@/components/shared/CreateStudentDialog'
@@ -33,12 +36,42 @@ interface Props {
   studentHref: (studentId: string) => string
 }
 
+type GradeFilter = 'all' | 'unset' | number
+
 export default function MyStudentsView({ students, attempts, enabledSubmoduleIds, modules, studentHref }: Props) {
+  const [gradeFilter, setGradeFilter] = useState<GradeFilter>('all')
+
+  const gradeOptions = useMemo(() => {
+    const present = new Set(students.map((s) => s.grade_level))
+    return [...present].sort((a, b) => (a ?? -1) - (b ?? -1))
+  }, [students])
+
+  const filteredStudents = useMemo(() => {
+    if (gradeFilter === 'all') return students
+    if (gradeFilter === 'unset') return students.filter((s) => s.grade_level === null)
+    return students.filter((s) => s.grade_level === gradeFilter)
+  }, [students, gradeFilter])
+
+  const filteredStudentIds = useMemo(() => new Set(filteredStudents.map((s) => s.id)), [filteredStudents])
+  const filteredAttempts = useMemo(() => attempts.filter((a) => filteredStudentIds.has(a.student_id)), [attempts, filteredStudentIds])
+
   return (
     <>
       <div>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-semibold">Students ({students.length})</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 className="font-semibold">Students ({filteredStudents.length}{gradeFilter !== 'all' ? ` of ${students.length}` : ''})</h2>
+          {gradeOptions.length > 1 && (
+            <select
+              value={gradeFilter === 'all' ? 'all' : gradeFilter === 'unset' ? 'unset' : String(gradeFilter)}
+              onChange={(e) => setGradeFilter(e.target.value === 'all' ? 'all' : e.target.value === 'unset' ? 'unset' : Number(e.target.value))}
+              className="rounded-md border border-input bg-transparent px-2 py-1 text-sm"
+            >
+              <option value="all">All grades</option>
+              {gradeOptions.map((g) => (
+                <option key={g ?? 'unset'} value={g === null ? 'unset' : g}>{g === null ? 'Unset' : `Grade ${g}`}</option>
+              ))}
+            </select>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           <CreateStudentDialog triggerLabel="Create New" allowTeacherPicker={false} />
@@ -46,7 +79,7 @@ export default function MyStudentsView({ students, attempts, enabledSubmoduleIds
         </div>
 
         <div className="mt-3 max-h-80 space-y-2 overflow-y-auto">
-          {students.map((student) => (
+          {filteredStudents.map((student) => (
             <div
               key={student.id}
               className={cn(
@@ -78,8 +111,10 @@ export default function MyStudentsView({ students, attempts, enabledSubmoduleIds
               </div>
             </div>
           ))}
-          {students.length === 0 && (
-            <p className="text-center text-muted-foreground py-4">No directly-assigned students yet.</p>
+          {filteredStudents.length === 0 && (
+            <p className="text-center text-muted-foreground py-4">
+              {students.length === 0 ? 'No directly-assigned students yet.' : 'No students in this grade.'}
+            </p>
           )}
         </div>
       </div>
@@ -90,8 +125,8 @@ export default function MyStudentsView({ students, attempts, enabledSubmoduleIds
         <h2 className="font-semibold mb-1">My Students Performance</h2>
         <p className="text-sm text-muted-foreground mb-3">Ranked by quiz average — lowest first highlights who may need attention.</p>
         <SectionPerformanceList
-          students={students.map((s) => ({ id: s.id, full_name: s.full_name, href: studentHref(s.id), is_active: s.is_active }))}
-          attempts={attempts}
+          students={filteredStudents.map((s) => ({ id: s.id, full_name: s.full_name, href: studentHref(s.id), is_active: s.is_active }))}
+          attempts={filteredAttempts}
           enabledSubmoduleIds={enabledSubmoduleIds}
           modules={modules}
         />

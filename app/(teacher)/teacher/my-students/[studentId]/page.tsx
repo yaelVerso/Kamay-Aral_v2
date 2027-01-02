@@ -27,8 +27,8 @@ export default async function MyStudentDetailPage({ params }: Props) {
 
   const [{ learnProgress, attempts, answers, practiceAnswers }, allModules, pickableModules] = await Promise.all([
     getStudentProgress(supabase, studentId),
-    getReportableModulesForTeacherDirect(supabase, user!.id),
-    getPickableModulesForTeacherDirect(supabase, user!.id),
+    getReportableModulesForTeacherDirect(supabase, user!.id, student.grade_level),
+    getPickableModulesForTeacherDirect(supabase, user!.id, student.grade_level),
   ])
 
   return (

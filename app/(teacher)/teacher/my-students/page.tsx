@@ -6,7 +6,7 @@ import MyStudentsProgressReportButton from '@/components/teacher/MyStudentsProgr
 import { getDirectStudentsForTeacher } from '@/lib/queries/teacherAssignments'
 import { getCustomModulesForTeacherDirect } from '@/lib/queries/customContent'
 import { getPickableModulesForTeacherDirect } from '@/lib/queries/reportModules'
-import { getAllAdminModules } from '@/lib/queries/adminContent'
+import { getAllAdminModules, matchesGrade } from '@/lib/queries/adminContent'
 
 export default async function MyStudentsPage() {
   const supabase = await createClient()
@@ -46,7 +46,20 @@ export default async function MyStudentsPage() {
     ...customModules.flatMap((mod) => mod.subModules.map((sm) => sm.id)),
     ...adminModules.flatMap((mod) => mod.subModules.map((sm) => sm.id)),
   ])
-  const attempts = [...latestBySlot.values()].filter((a) => existingSubmoduleIds.has(a.submodule_id))
+  // Which admin module (and its grade_level) each submodule belongs to — custom
+  // submodules are absent from this map and always pass the grade check below,
+  // since custom content has no grade concept.
+  const adminGradeBySubmoduleId = new Map(
+    adminModules.flatMap((mod) => mod.subModules.map((sm) => [sm.id, mod.grade_level] as const)),
+  )
+  const gradeLevelByStudentId = new Map(students.map((s) => [s.id, s.grade_level] as const))
+
+  const attempts = [...latestBySlot.values()].filter((a) => {
+    if (!existingSubmoduleIds.has(a.submodule_id)) return false
+    const moduleGradeLevel = adminGradeBySubmoduleId.get(a.submodule_id)
+    if (moduleGradeLevel === undefined) return true
+    return matchesGrade(moduleGradeLevel, gradeLevelByStudentId.get(a.student_id))
+  })
 
   const enabledSubmoduleIds = [
     ...customModules.flatMap((mod) => mod.subModules.filter((sm) => isEnabled(sm.id)).map((sm) => sm.id)),

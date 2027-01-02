@@ -1,6 +1,6 @@
 import type { Module } from '@/content/types'
 import type { createClient } from '@/lib/supabase/server'
-import { getAllAdminModules, getAllAdminModulesWithContent } from '@/lib/queries/adminContent'
+import { getAllAdminModules, getAllAdminModulesWithContent, matchesGrade } from '@/lib/queries/adminContent'
 import { getCustomModulesForSection, getCustomModulesForTeacherDirect, getCustomModuleTree } from '@/lib/queries/customContent'
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>
@@ -51,18 +51,26 @@ export async function getReportableModulesForSection(supabase: SupabaseServerCli
   return [...custom, ...admin]
 }
 
-/** Flat, section-less equivalents of the two functions above, for a teacher's directly-assigned students ("My Students"). */
-export async function getPickableModulesForTeacherDirect(supabase: SupabaseServerClient, teacherId: string): Promise<PickableModule[]> {
-  const [admin, custom] = await Promise.all([
+/**
+ * Flat, section-less equivalents of the two functions above, for a
+ * teacher's directly-assigned students ("My Students"). studentGradeLevel,
+ * when passed, excludes admin modules tagged for a different grade than
+ * that one student — omit it to get every grade (e.g. for a class-wide
+ * picker spanning students of different grades); custom modules have no
+ * grade concept and are never filtered by it.
+ */
+export async function getPickableModulesForTeacherDirect(supabase: SupabaseServerClient, teacherId: string, studentGradeLevel?: number | null): Promise<PickableModule[]> {
+  const [allAdmin, custom] = await Promise.all([
     getAllAdminModules(supabase),
     getCustomModulesForTeacherDirect(supabase, teacherId),
   ])
+  const admin = studentGradeLevel === undefined ? allAdmin : allAdmin.filter((m) => matchesGrade(m.grade_level, studentGradeLevel))
   return [...toPickable(custom), ...toPickable(admin)]
 }
 
-export async function getReportableModulesForTeacherDirect(supabase: SupabaseServerClient, teacherId: string): Promise<Module[]> {
+export async function getReportableModulesForTeacherDirect(supabase: SupabaseServerClient, teacherId: string, studentGradeLevel?: number | null): Promise<Module[]> {
   const [admin, summaries] = await Promise.all([
-    getAllAdminModulesWithContent(supabase),
+    getAllAdminModulesWithContent(supabase, undefined, studentGradeLevel),
     getCustomModulesForTeacherDirect(supabase, teacherId),
   ])
   const trees = await Promise.all(summaries.map((s) => getCustomModuleTree(supabase, s.id)))

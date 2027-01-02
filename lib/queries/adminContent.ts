@@ -93,7 +93,7 @@ export async function getGradeLevelForStudent(supabase: SupabaseServerClient, st
 // A module with grade_level null is visible to everyone; otherwise it only
 // matches a student whose own grade_level equals it exactly — a student with
 // no grade_level set yet (null) won't match any grade-tagged module.
-function matchesGrade(moduleGradeLevel: number | null, studentGradeLevel: number | null | undefined): boolean {
+export function matchesGrade(moduleGradeLevel: number | null, studentGradeLevel: number | null | undefined): boolean {
   if (moduleGradeLevel === null) return true
   return studentGradeLevel !== null && studentGradeLevel !== undefined && moduleGradeLevel === studentGradeLevel
 }
@@ -188,6 +188,7 @@ export interface AdminModuleSummary {
   id: string
   title: string
   icon: string
+  grade_level: number | null
   subModules: { id: string; title: string }[]
 }
 
@@ -199,7 +200,7 @@ export interface AdminModuleSummary {
 export async function getAllAdminModules(supabase: SupabaseServerClient): Promise<AdminModuleSummary[]> {
   const { data: modules } = await supabase
     .from('admin_modules')
-    .select('id, title, icon')
+    .select('id, title, icon, grade_level')
     .eq('is_active', true)
     .order('order')
   if (!modules || modules.length === 0) return []
@@ -216,6 +217,7 @@ export async function getAllAdminModules(supabase: SupabaseServerClient): Promis
     id: mod.id,
     title: mod.title,
     icon: mod.icon,
+    grade_level: mod.grade_level,
     subModules: (submodules ?? [])
       .filter((sm) => sm.module_id === mod.id)
       .map((sm) => ({ id: sm.id, title: sm.title })),
