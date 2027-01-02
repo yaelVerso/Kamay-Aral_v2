@@ -4,7 +4,8 @@ import type { Module } from '@/content/types'
 import { createClient } from '@/lib/supabase/server'
 import { getStudentProgress } from '@/lib/queries/student-progress'
 import { buildTopicReportData, buildClassReportData, buildStudentProgressReportData, buildClassProgressReportData, type TopicReportData, type StudentProgressReportData, type ClassProgressReportData } from '@/lib/queries/report'
-import { getReportableModulesForSection } from '@/lib/queries/reportModules'
+import { getReportableModulesForSection, getReportableModulesForTeacherDirect } from '@/lib/queries/reportModules'
+import { getDirectStudentsForTeacher } from '@/lib/queries/teacherAssignments'
 import { generateStudentReport } from '@/lib/ai/studentReport'
 import { generateClassReport } from '@/lib/ai/classReport'
 
@@ -24,22 +25,27 @@ export async function generateReportAction(studentId: string, moduleIds?: string
 
   const { data: student } = await supabase
     .from('students')
-    .select('section_id')
+    .select('section_id, teacher_id')
     .eq('id', studentId)
     .single()
   if (!student) throw new Error('Student not found')
 
   if (!isAdmin) {
-    if (!student.section_id) throw new Error('Not authorized')
-    const { data: section } = await supabase
-      .from('sections')
-      .select('teacher_id')
-      .eq('id', student.section_id)
-      .single()
-    if (!section || section.teacher_id !== user.id) throw new Error('Not authorized')
+    if (student.section_id) {
+      const { data: section } = await supabase
+        .from('sections')
+        .select('teacher_id')
+        .eq('id', student.section_id)
+        .single()
+      if (!section || section.teacher_id !== user.id) throw new Error('Not authorized')
+    } else if (student.teacher_id !== user.id) {
+      throw new Error('Not authorized')
+    }
   }
 
-  const allModules = await getReportableModulesForSection(supabase, student.section_id)
+  const allModules = student.section_id
+    ? await getReportableModulesForSection(supabase, student.section_id)
+    : await getReportableModulesForTeacherDirect(supabase, student.teacher_id!)
   const modules = resolveModules(moduleIds, allModules)
 
   const { attempts, answers, practiceAnswers } = await getStudentProgress(supabase, studentId)
@@ -61,22 +67,27 @@ export async function generateStudentProgressReportAction(studentId: string, mod
 
   const { data: student } = await supabase
     .from('students')
-    .select('section_id')
+    .select('section_id, teacher_id')
     .eq('id', studentId)
     .single()
   if (!student) throw new Error('Student not found')
 
   if (!isAdmin) {
-    if (!student.section_id) throw new Error('Not authorized')
-    const { data: section } = await supabase
-      .from('sections')
-      .select('teacher_id')
-      .eq('id', student.section_id)
-      .single()
-    if (!section || section.teacher_id !== user.id) throw new Error('Not authorized')
+    if (student.section_id) {
+      const { data: section } = await supabase
+        .from('sections')
+        .select('teacher_id')
+        .eq('id', student.section_id)
+        .single()
+      if (!section || section.teacher_id !== user.id) throw new Error('Not authorized')
+    } else if (student.teacher_id !== user.id) {
+      throw new Error('Not authorized')
+    }
   }
 
-  const allModules = await getReportableModulesForSection(supabase, student.section_id)
+  const allModules = student.section_id
+    ? await getReportableModulesForSection(supabase, student.section_id)
+    : await getReportableModulesForTeacherDirect(supabase, student.teacher_id!)
   const modules = resolveModules(moduleIds, allModules)
 
   const { learnProgress, attempts, practiceAnswers } = await getStudentProgress(supabase, studentId)
@@ -161,6 +172,69 @@ export async function generateSectionReportAction(sectionId: string, moduleIds?:
     const report = await generateClassReport(section.name, classData)
     // Longest labels first so "Student 10" is replaced before "Student 1" can
     // partially match inside it.
+    const labels = [...labelToName.keys()].sort((a, b) => b.length - a.length)
+    return labels.reduce((text, label) => text.split(label).join(labelToName.get(label)!), report)
+  } catch {
+    throw new Error('Could not generate the report right now. Please try again.')
+  }
+}
+
+// Flat, section-less equivalents of generateClassProgressReportAction/
+// generateSectionReportAction — always scoped to the calling teacher's own
+// directly-assigned students ("My Students"), not a section.
+
+export async function generateMyStudentsProgressReportAction(moduleIds?: string[]): Promise<ClassProgressReportData> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('Not authenticated')
+  if (user.user_metadata?.role !== 'teacher') throw new Error('Not authorized')
+
+  const students = await getDirectStudentsForTeacher(supabase, user.id)
+  if (students.length === 0) throw new Error('You have no directly-assigned students yet.')
+
+  const allModules = await getReportableModulesForTeacherDirect(supabase, user.id)
+  const modules = resolveModules(moduleIds, allModules)
+
+  const perStudent = await Promise.all(
+    students.map(async (s) => {
+      const { learnProgress, attempts, practiceAnswers } = await getStudentProgress(supabase, s.id)
+      return { studentName: s.full_name, data: buildStudentProgressReportData(modules, learnProgress, attempts, practiceAnswers) }
+    }),
+  )
+
+  return buildClassProgressReportData('My Students', modules, perStudent)
+}
+
+export async function generateMyStudentsReportAction(moduleIds?: string[]): Promise<string> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('Not authenticated')
+  if (user.user_metadata?.role !== 'teacher') throw new Error('Not authorized')
+
+  const students = await getDirectStudentsForTeacher(supabase, user.id)
+  if (students.length === 0) {
+    return 'You have no directly-assigned students yet.'
+  }
+
+  const allModules = await getReportableModulesForTeacherDirect(supabase, user.id)
+  const modules = resolveModules(moduleIds, allModules)
+
+  // Students are referred to by a throwaway per-request label, never their real
+  // name, in anything sent to Gemini — the label-to-name map below exists only
+  // for the duration of this call, to rehydrate the final text afterward.
+  const labelToName = new Map<string, string>(students.map((s, i) => [`Student ${i + 1}`, s.full_name]))
+
+  const perStudent: { studentName: string; topics: TopicReportData[] }[] = await Promise.all(
+    students.map(async (s, i) => {
+      const { attempts, answers, practiceAnswers } = await getStudentProgress(supabase, s.id)
+      return { studentName: `Student ${i + 1}`, topics: buildTopicReportData(modules, attempts, answers, practiceAnswers) }
+    }),
+  )
+
+  const classData = buildClassReportData(perStudent)
+
+  try {
+    const report = await generateClassReport('My Students', classData)
     const labels = [...labelToName.keys()].sort((a, b) => b.length - a.length)
     return labels.reduce((text, label) => text.split(label).join(labelToName.get(label)!), report)
   } catch {

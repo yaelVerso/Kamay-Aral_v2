@@ -272,8 +272,8 @@ create policy "LearnProgress: teacher view" on public.learn_progress
   for select using (
     student_id in (
       select s.id from public.students s
-      join public.sections sec on s.section_id = sec.id
-      where sec.teacher_id = auth.uid()
+      left join public.sections sec on s.section_id = sec.id
+      where sec.teacher_id = auth.uid() or s.teacher_id = auth.uid()
     )
   );
 
@@ -362,8 +362,8 @@ create policy "QuizAttempts: teacher view" on public.quiz_attempts
   for select using (
     student_id in (
       select s.id from public.students s
-      join public.sections sec on s.section_id = sec.id
-      where sec.teacher_id = auth.uid()
+      left join public.sections sec on s.section_id = sec.id
+      where sec.teacher_id = auth.uid() or s.teacher_id = auth.uid()
     )
   );
 
@@ -373,8 +373,8 @@ create policy "QuizAttempts: teacher reset" on public.quiz_attempts
   for update using (
     student_id in (
       select s.id from public.students s
-      join public.sections sec on s.section_id = sec.id
-      where sec.teacher_id = auth.uid()
+      left join public.sections sec on s.section_id = sec.id
+      where sec.teacher_id = auth.uid() or s.teacher_id = auth.uid()
     )
   );
 
@@ -421,8 +421,8 @@ create policy "QuizAnswers: teacher view" on public.quiz_answers
     attempt_id in (
       select qa.id from public.quiz_attempts qa
       join public.students s on qa.student_id = s.id
-      join public.sections sec on s.section_id = sec.id
-      where sec.teacher_id = auth.uid()
+      left join public.sections sec on s.section_id = sec.id
+      where sec.teacher_id = auth.uid() or s.teacher_id = auth.uid()
     )
   );
 
@@ -456,8 +456,8 @@ create policy "PracticeAnswers: teacher view" on public.practice_answers
   for select using (
     student_id in (
       select s.id from public.students s
-      join public.sections sec on s.section_id = sec.id
-      where sec.teacher_id = auth.uid()
+      left join public.sections sec on s.section_id = sec.id
+      where sec.teacher_id = auth.uid() or s.teacher_id = auth.uid()
     )
   );
 

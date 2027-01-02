@@ -1,19 +1,23 @@
 import { createClient } from '@/lib/supabase/server'
 import type { ModuleOption } from '@/components/shared/SectionPerformanceList'
 import MyStudentsView from '@/components/teacher/MyStudentsView'
+import GenerateMyStudentsReportButton from '@/components/teacher/GenerateMyStudentsReportButton'
+import MyStudentsProgressReportButton from '@/components/teacher/MyStudentsProgressReportButton'
 import { getDirectStudentsForTeacher } from '@/lib/queries/teacherAssignments'
 import { getCustomModulesForTeacherDirect } from '@/lib/queries/customContent'
+import { getPickableModulesForTeacherDirect } from '@/lib/queries/reportModules'
 import { getAllAdminModules } from '@/lib/queries/adminContent'
 
 export default async function MyStudentsPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
-  const [students, { data: quizSettings }, customModules, adminModules] = await Promise.all([
+  const [students, { data: quizSettings }, customModules, adminModules, pickableModules] = await Promise.all([
     getDirectStudentsForTeacher(supabase, user!.id),
     supabase.from('quiz_settings').select('submodule_id, enabled').eq('teacher_id', user!.id),
     getCustomModulesForTeacherDirect(supabase, user!.id),
     getAllAdminModules(supabase),
+    getPickableModulesForTeacherDirect(supabase, user!.id),
   ])
 
   function isEnabled(submoduleId: string) {
@@ -76,9 +80,15 @@ export default async function MyStudentsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">My Students</h1>
-        <p className="text-sm text-muted-foreground mt-1">Students assigned directly to you, without a section.</p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">My Students</h1>
+          <p className="text-sm text-muted-foreground mt-1">Students assigned directly to you, without a section.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <GenerateMyStudentsReportButton modules={pickableModules} />
+          <MyStudentsProgressReportButton modules={pickableModules} />
+        </div>
       </div>
 
       <MyStudentsView
