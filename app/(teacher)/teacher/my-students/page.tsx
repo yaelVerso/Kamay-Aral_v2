@@ -109,7 +109,7 @@ export default async function MyStudentsPage() {
         attempts={attempts.map((a) => ({ ...a, submitted_at: a.submitted_at! }))}
         enabledSubmoduleIds={enabledSubmoduleIds}
         modules={moduleOptions}
-        studentHref={(studentId) => `/teacher/my-students/${studentId}`}
+        studentHrefBase="/teacher/my-students"
       />
     </div>
   )

@@ -33,12 +33,13 @@ interface Props {
   attempts: Attempt[]
   enabledSubmoduleIds: string[]
   modules: ModuleOption[]
-  studentHref: (studentId: string) => string
+  /** Base path a student's id is appended to, e.g. "/teacher/my-students" — not a function: this is a Client Component, and functions can't cross the server/client boundary as props. */
+  studentHrefBase: string
 }
 
 type GradeFilter = 'all' | 'unset' | number
 
-export default function MyStudentsView({ students, attempts, enabledSubmoduleIds, modules, studentHref }: Props) {
+export default function MyStudentsView({ students, attempts, enabledSubmoduleIds, modules, studentHrefBase }: Props) {
   const [gradeFilter, setGradeFilter] = useState<GradeFilter>('all')
 
   const gradeOptions = useMemo(() => {
@@ -87,7 +88,7 @@ export default function MyStudentsView({ students, attempts, enabledSubmoduleIds
                 student.is_active === false && 'opacity-50 hover:opacity-75',
               )}
             >
-              <Link href={studentHref(student.id)} className="flex items-center gap-3 flex-1">
+              <Link href={`${studentHrefBase}/${student.id}`} className="flex items-center gap-3 flex-1">
                 <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--brand-secondary-soft)] text-sm font-bold text-[var(--brand-secondary)]">
                   {student.full_name[0]?.toUpperCase()}
                 </div>
@@ -125,7 +126,7 @@ export default function MyStudentsView({ students, attempts, enabledSubmoduleIds
         <h2 className="font-semibold mb-1">My Students Performance</h2>
         <p className="text-sm text-muted-foreground mb-3">Ranked by quiz average — lowest first highlights who may need attention.</p>
         <SectionPerformanceList
-          students={filteredStudents.map((s) => ({ id: s.id, full_name: s.full_name, href: studentHref(s.id), is_active: s.is_active }))}
+          students={filteredStudents.map((s) => ({ id: s.id, full_name: s.full_name, href: `${studentHrefBase}/${s.id}`, is_active: s.is_active }))}
           attempts={filteredAttempts}
           enabledSubmoduleIds={enabledSubmoduleIds}
           modules={modules}
