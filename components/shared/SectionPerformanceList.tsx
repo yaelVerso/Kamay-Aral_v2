@@ -58,7 +58,19 @@ export default function SectionPerformanceList({ students, attempts, enabledSubm
     return submoduleToModule.get(submoduleId)?.id === scope
   }
 
-  const totalForScope = enabledSubmoduleIds.filter(matchesScope).length
+  // Not just enabledSubmoduleIds — a quiz that was enabled when a student took
+  // it, then later disabled (or toggled via a different scope, e.g. a
+  // student moved from a section's quiz toggle to the teacher-flat one), must
+  // still count a real historical attempt here. Otherwise the "X/Y" denominator
+  // can come out smaller than X, since completedCount counts every attempt
+  // regardless of the quiz's current enabled state.
+  const attemptedSubmoduleIdsInScope = new Set(
+    attempts.filter((a) => matchesScope(a.submodule_id)).map((a) => a.submodule_id),
+  )
+  const totalForScope = new Set([
+    ...enabledSubmoduleIds.filter(matchesScope),
+    ...attemptedSubmoduleIdsInScope,
+  ]).size
 
   const rows = useMemo(() => {
     return students.map((student) => {
